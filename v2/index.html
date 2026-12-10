@@ -36,6 +36,7 @@ body.rv2 .rvmod .row{display:grid!important;grid-template-columns:1fr 1.6fr;gap:
 body.rv2 .rvmod .row .btn{min-height:50px;border-radius:14px;font-weight:700;font-size:16px}
 /* Eseguiti: rilievi / sopralluoghi */
 #rv2Seg{display:flex;background:#eee;border-radius:12px;padding:3px;margin:4px 0 12px}#rv2Seg button{flex:1;border:0;background:none;border-radius:9px;padding:10px;font:600 14px system-ui,-apple-system,sans-serif;color:#555}#rv2Seg button.on{background:#fff;color:#1b1b1b;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+body.rv2 .mtbar{bottom:calc(74px + env(safe-area-inset-bottom))!important;z-index:9996}
 body.rv2 .btn,body.rv2 .rchip,body.rv2 .rfb,body.rv2 .rpi{min-height:44px}
 body.rv2 input,body.rv2 select,body.rv2 textarea{font-size:16px!important}
 body.rv2 .rli{padding:14px!important;border-radius:14px!important}
@@ -55,7 +56,7 @@ body.rv2 .rli{padding:14px!important;border-radius:14px!important}
    ===================================================================== */
 (function(){
 'use strict';
-var MOTORE_V='1796930814748-6256072';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
+var MOTORE_V='1796931877159-6270642';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
 function errore(t){ var e=document.getElementById('rvErr'); e.style.display='block'; e.textContent='Errore: '+t+'\n(Mandane una foto a Stefano)'; }
@@ -85,20 +86,20 @@ function rete(f,a,ms){ var ctl=('AbortController' in window)?new AbortController
 var SCADUTO=/Accesso scaduto|non più attivo|PIN|bloccat/i;
 
 /* letture: rete se c'è (con limite di tempo), altrimenti l'ultima copia salvata */
-var LETTURE={rilElencoRilevatori:1,rilElenco:1,rilFotoLeggi:1,rilMateriali:1,rilOrdiniMat:1,rilLavoriMiei:1,rilScheda:1,rilPdf:1};
+var LETTURE={rilAgenda:1,rilElencoRilevatori:1,rilElenco:1,rilFotoLeggi:1,rilMateriali:1,rilOrdiniMat:1,rilLavoriMiei:1,rilScheda:1,rilPdf:1};
 /* scritture del rilievo: prima nel telefono, poi in coda verso lo script */
-var CODA={rilSalva:1,rilNuovo:1,rilFoto:1,rilChiudi:1};
+var CODA={rilSalva:1,rilNuovo:1,rilFoto:1,rilChiudi:1,rilAgendaSalva:1};
 function chiaveCache(f,a){ return f+'|'+JSON.stringify(a.slice(f==='rilElencoRilevatori'?0:1)); }
 
 function rilDaTesto(t){ try{ return JSON.parse(t); }catch(e){ return null; } }
-function chiaveOp(f,a){ if(f==='rilSalva'){ var r=rilDaTesto(a[1]); return r?'S:'+r.id:''; } if(f==='rilFoto') return 'F:'+a[1]+':'+a[2]; if(f==='rilChiudi'){ var c=rilDaTesto(a[1]); return c?'C:'+c.id:''; } if(f==='rilNuovo'){ var n=rilDaTesto(a[1]); return n?'N:'+n.id:''; } return ''; }
+function chiaveOp(f,a){ if(f==='rilSalva'){ var r=rilDaTesto(a[1]); return r?'S:'+r.id:''; } if(f==='rilFoto') return 'F:'+a[1]+':'+a[2]; if(f==='rilChiudi'){ var c=rilDaTesto(a[1]); return c?'C:'+c.id:''; } if(f==='rilNuovo'){ var n=rilDaTesto(a[1]); return n?'N:'+n.id:''; } if(f==='rilAgendaSalva'){ var g=rilDaTesto(a[1]); return g?'A:'+g.id:''; } return ''; }
 var rilIdOp=function(o){ return (o.k||'').split(':')[1]||''; };
 
 var catena=Promise.resolve();
 function accoda(f,a){ catena=catena.then(function(){ return accoda1(f,a); }, function(){ return accoda1(f,a); }); return catena; }
 async function accoda1(f,a){ var k=chiaveOp(f,a), Q=await qTutti();
   /* stessa scheda già in coda e non ancora partita: si aggiorna quella (niente doppioni), salvo che dopo ci sia una chiusura */
-  if(k && (f==='rilSalva'||f==='rilFoto')){ for(var i=Q.length-1;i>=0;i--){ var o=Q[i]; if(o.k==='C:'+rilIdOp({k:k})) break; if(o.k===k){ o.a=a; o.t=Date.now(); o.tent=0; o.err=''; await qPut(o); sync(300); return; } } }
+  if(k && (f==='rilSalva'||f==='rilFoto'||f==='rilAgendaSalva')){ for(var i=Q.length-1;i>=0;i--){ var o=Q[i]; if(o.k==='C:'+rilIdOp({k:k})) break; if(o.k===k){ o.a=a; o.t=Date.now(); o.tent=0; o.err=''; await qPut(o); sync(300); return; } } }
   await qPut({f:f,a:a,k:k,t:Date.now(),tent:0,err:''}); stato(); sync(300); }
 
 /* in coda ma non ancora sul server: si sovrappone a quello che arriva dallo script */
@@ -106,6 +107,8 @@ async function sovrapponi(f,a,r){ var Q=await qTutti(); if(!Q.length) return r;
   if(f==='rilElenco' && Array.isArray(r)){ var m={}; r.forEach(function(x){ m[x.id]=x; });
     Q.forEach(function(o){ if(o.f==='rilSalva'||o.f==='rilNuovo'||o.f==='rilChiudi'){ var x=rilDaTesto(o.a[1]); if(!x) return; if(o.f==='rilChiudi'){ x.stato='completato'; x.chiuso=x.chiuso||new Date(o.t).toISOString(); } delete x._pend; m[x.id]=Object.assign({},m[x.id]||{},x); } });
     return Object.keys(m).map(function(k){ return m[k]; }); }
+  if(f==='rilAgenda' && Array.isArray(r)){ var A={}; r.forEach(function(x){ A[x.id]=x; }); Q.forEach(function(o){ if(o.f!=='rilAgendaSalva') return; var x=rilDaTesto(o.a[1]); if(x) A[x.id]=Object.assign({},A[x.id]||{},x); });
+    return Object.keys(A).map(function(k){ return A[k]; }).filter(function(x){ return !x.del; }); }
   if(f==='rilFotoLeggi' && r && typeof r==='object'){ var F=Object.assign({},r); Q.forEach(function(o){ if(o.f==='rilFoto' && o.a[1]===a[1]) F[o.a[2]]=o.a[3]; }); return F; }
   return r; }
 
@@ -114,6 +117,7 @@ async function chiama(f,a){
     await accoda(f,a); window.RV2_INCODA=true;
     if(f==='rilSalva'){ var r=rilDaTesto(a[1])||{}; return {agg:r.agg||new Date().toISOString()}; }
     if(f==='rilFoto') return true;
+    if(f==='rilAgendaSalva'){ var ag=rilDaTesto(a[1])||{}; return {id:ag.id, agg:new Date().toISOString()}; }
     if(f==='rilChiudi') return {pdf:'', agg:new Date().toISOString(), foto:0, inCoda:true};
     return {}; }
   if(LETTURE[f]){ var k=chiaveCache(f,a);
@@ -159,7 +163,7 @@ async function stato(testo){ var b=document.getElementById('rv2Stato'); var Q=aw
   else t='Tutto inviato';
   b.innerHTML='<button type="button" class="'+cl+'"><i></i>'+t+'</button>'; }
 function nomeOp(o){ var r=(o.f==='rilFoto')?null:rilDaTesto(o.a[1]), cli=r&&r.cliente&&r.cliente.nome||'';
-  return ({rilSalva:'Misure',rilNuovo:'Nuovo sopralluogo',rilFoto:'Foto',rilChiudi:'Chiusura e PDF'}[o.f]||o.f)+(cli?' · '+cli:'')+(o.err?' — '+o.err:''); }
+  var ag=o.f==='rilAgendaSalva'?rilDaTesto(o.a[1]):null; return ({rilSalva:'Misure',rilNuovo:'Nuovo sopralluogo',rilFoto:'Foto',rilChiudi:'Chiusura e PDF',rilAgendaSalva:'Appuntamento'}[o.f]||o.f)+(ag?' · '+(ag.del?'eliminato · ':'')+(ag.titolo||'')+' '+(ag.data||''):'')+(cli?' · '+cli:'')+(o.err?' — '+o.err:''); }
 async function mostraCoda(){ var Q=await qTutti(); var d=document.createElement('div'); d.id='rv2Coda';
   d.innerHTML='<div><h3>'+(Q.length?'Da inviare in ufficio':'Tutto inviato')+'</h3>'+(Q.length?'<ul>'+Q.map(function(o){ return '<li>'+(o.tent>=5?'⚠ ':'⏳ ')+nomeOp(o).replace(/</g,'&lt;')+'</li>'; }).join('')+'</ul><p style="color:#666;font-size:13px">Restano nel telefono finché non arrivano allo script: parte tutto da solo quando c’è rete o quando riapri l’app.</p>':'<p>Misure, foto e chiusure sono arrivate in ufficio.</p>')
     +'<div class="r"><button type="button" data-x>Chiudi</button>'+(Q.length?'<button type="button" class="p" data-s>Invia adesso</button>':'')+'</div></div>';
@@ -168,7 +172,7 @@ async function mostraCoda(){ var Q=await qTutti(); var d=document.createElement(
     if(e.target.closest('[data-s]')){ var Q2=await qTutti(); for(var i=0;i<Q2.length;i++){ if(Q2[i].tent>=5){ Q2[i].tent=0; await qPut(Q2[i]); } } bloccoLogin=false; d.remove(); svuota(); } }); }
 
 /* ---------------- barra in basso (come un'app) ---------------- */
-var VOCI=[['da','📋','Lavoro'],['ril','✅','Eseguiti'],['nuovo','＋','Nuovo'],['lav','🛠','Lavori'],['cal','📅','Agenda'],['mat','🛒','Materiali']];
+var VOCI=[['da','📋','Assegnati'],['ril','✅','Eseguiti'],['nuovo','＋','Nuovo'],['lav','🛠','Verbali'],['cal','📅','Agenda'],['mat','🛒','Materiali']];
 function barra(){ var n=document.createElement('nav'); n.id='rv2Nav'; n.setAttribute('aria-label','Sezioni');
   n.innerHTML=VOCI.map(function(v){ return '<button type="button" data-v="'+v[0]+'" class="'+(v[0]==='nuovo'?'nuovo':'')+'"><span>'+v[1]+'</span>'+v[2]+'</button>'; }).join('');
   document.body.appendChild(n);
