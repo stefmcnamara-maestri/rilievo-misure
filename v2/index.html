@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="it" data-theme="light" style="color-scheme:only light"><head><meta charset="utf-8"><meta name="color-scheme" content="only light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rilievo misure · Maestri Ombra Luce</title><meta name="theme-color" content="#1b1b1b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="../favicon.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rilievo MOL"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="../config.js"></script>
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+<style>
+body{margin:0}
+#rvBoot{font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222;background:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;box-sizing:border-box;text-align:center}
+#rvBoot img{width:96px;height:96px;border-radius:22px}#rvBoot b{letter-spacing:.08em;color:#555}
+#rvErr{display:none;position:fixed;left:10px;right:10px;bottom:90px;z-index:99999;background:#fdecea;color:#8a1c12;border-radius:10px;padding:12px 14px;font:12px/1.4 monospace;white-space:pre-wrap;word-break:break-word}
+/* ---- barra di stato in alto ---- */
+#rv2Stato{position:fixed;top:0;left:0;right:0;z-index:9998;padding:calc(env(safe-area-inset-top) + 4px) 12px 4px;display:flex;justify-content:center;pointer-events:none}
+#rv2Stato button{pointer-events:auto;border:0;border-radius:99px;padding:5px 12px;font:600 12.5px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;gap:6px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#rv2Stato .ok{background:#e8f5ec;color:#1e6b3a}#rv2Stato .wait{background:#fff3df;color:#8a5200}#rv2Stato .off{background:#eceff3;color:#3d4652}#rv2Stato .bad{background:#fdecea;color:#8a1c12}
+#rv2Stato i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+/* ---- barra di navigazione in basso ---- */
+#rv2Nav{position:fixed;left:0;right:0;bottom:0;z-index:9997;background:#1b1b1b;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.18)}
+#rv2Nav button{background:none;border:0;color:#bdbdbd;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 10.5px/1.1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:4px 0;-webkit-tap-highlight-color:transparent}
+#rv2Nav button span{font-size:21px;line-height:1}#rv2Nav button.on{color:#f39a3b}
+#rv2Nav button.nuovo span{background:#f39a3b;color:#1b1b1b;border-radius:12px;width:40px;height:30px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+body.rv2 .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important;padding-top:calc(30px + env(safe-area-inset-top))}
+/* app: pulsanti e campi comodi da toccare */
+body.rv2 .rvbtns{display:none!important}
+body.rv2 .btn,body.rv2 .rchip,body.rv2 .rfb,body.rv2 .rpi{min-height:44px}
+body.rv2 input,body.rv2 select,body.rv2 textarea{font-size:16px!important}
+body.rv2 .rli{padding:14px!important;border-radius:14px!important}
+#rv2Coda{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+#rv2Coda>div{background:#fff;width:100%;max-height:75vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#rv2Coda h3{margin:0 0 8px}#rv2Coda li{margin:4px 0}#rv2Coda .r{display:flex;gap:8px;margin-top:12px}#rv2Coda .r button{flex:1;padding:12px;border-radius:12px;border:1px solid #ddd;background:#f6f6f6;font-weight:700}#rv2Coda .r .p{background:#f39a3b;border:0}
+</style></head>
+<body><div id="rvBoot"><img src="../icona-192.png" alt=""><b>RILIEVO MISURE</b><div id="rvMsg">Avvio…</div></div><div id="rvErr"></div>
+<script>
+/* =====================================================================
+   Rilievo misure · app installabile che funziona anche senza rete
+   - il "motore" (schede di rilievo) è già dentro l'app: si apre subito, anche offline
+   - tutto quello che si salva va prima nel telefono, poi parte da solo verso lo script
+     (quando torna la rete, quando si riapre l'app, ogni minuto se c'è qualcosa in coda)
+   - letture (elenco rilievi, foto, materiali, schede) dalla rete se c'è, altrimenti dall'ultima copia
+   Lo script Rilievi.gs NON cambia: si usano le sue stesse funzioni.
+   ===================================================================== */
+(function(){
+'use strict';
+var MOTORE_V='1796901225329-6252119';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
+var API=window.RIL_API;
+var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
+function errore(t){ var e=document.getElementById('rvErr'); e.style.display='block'; e.textContent='Errore: '+t+'\n(Mandane una foto a Stefano)'; }
+window.addEventListener('error', function(ev){ if(ev.message) errore(ev.message+(ev.lineno?' · riga '+ev.lineno:'')); });
+window.addEventListener('unhandledrejection', function(ev){ var m=String(ev.reason&&ev.reason.message||ev.reason||''); if(m && !/Connessione assente/.test(m)) errore(m); });
+try{ localStorage.setItem('_t','1'); localStorage.removeItem('_t'); }catch(e){}
+
+/* ---------------- memoria del telefono (IndexedDB) ---------------- */
+var DB=null;
+function apriDb(){ return new Promise(function(ok){ try{ var r=indexedDB.open('rilevo_v2',1);
+  r.onupgradeneeded=function(){ var d=r.result; d.createObjectStore('q',{keyPath:'n',autoIncrement:true}); d.createObjectStore('c'); d.createObjectStore('m'); };
+  r.onsuccess=function(){ DB=r.result; ok(DB); }; r.onerror=function(){ ok(null); }; }catch(e){ ok(null); } }); }
+function tx(st,modo,fn){ return new Promise(function(ok){ if(!DB) return ok(null); try{ var t=DB.transaction(st,modo||'readonly'), s=t.objectStore(st), out; var q=fn(s); if(q) q.onsuccess=function(){ out=q.result; };
+  t.oncomplete=function(){ ok(out); }; t.onerror=function(){ ok(null); }; t.onabort=function(){ ok(null); }; }catch(e){ ok(null); } }); }
+var mGet=function(k){ return tx('m','readonly',function(s){ return s.get(k); }); }, mSet=function(k,v){ return tx('m','readwrite',function(s){ return s.put(v,k); }); };
+var cGet=function(k){ return tx('c','readonly',function(s){ return s.get(k); }); }, cSet=function(k,v){ return tx('c','readwrite',function(s){ return s.put(v,k); }); };
+var qTutti=function(){ return tx('q','readonly',function(s){ return s.getAll(); }).then(function(x){ return (x||[]).sort(function(a,b){ return a.n-b.n; }); }); };
+var qPut=function(o){ return tx('q','readwrite',function(s){ return s.put(o); }); }, qDel=function(n){ return tx('q','readwrite',function(s){ return s.delete(n); }); };
+
+/* ---------------- chiamate allo script ---------------- */
+var sess=function(){ try{ return JSON.parse(localStorage.getItem('mol_ril_sess')||'null'); }catch(e){ return null; } };
+function rete(f,a,ms){ var ctl=('AbortController' in window)?new AbortController():null, tm=ctl&&ms?setTimeout(function(){ ctl.abort(); },ms):null;
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f:f,a:a}),redirect:'follow',signal:ctl?ctl.signal:undefined})
+    .then(function(r){ if(!r.ok){ var e=new Error('Server non raggiungibile ('+r.status+')'); e.rete=true; throw e; } return r.json(); })
+    .then(function(j){ clearTimeout(tm); if(j&&j.ok) return j.r; var e=new Error(j&&j.errore||'Errore dal server'); e.server=true; throw e; },
+          function(e){ clearTimeout(tm); if(e.server) throw e; var x=new Error('Connessione assente: riprova quando hai campo'); x.rete=true; throw x; }); }
+var SCADUTO=/Accesso scaduto|non più attivo|PIN|bloccat/i;
+
+/* letture: rete se c'è (con limite di tempo), altrimenti l'ultima copia salvata */
+var LETTURE={rilElencoRilevatori:1,rilElenco:1,rilFotoLeggi:1,rilMateriali:1,rilOrdiniMat:1,rilLavoriMiei:1,rilScheda:1,rilPdf:1};
+/* scritture del rilievo: prima nel telefono, poi in coda verso lo script */
+var CODA={rilSalva:1,rilNuovo:1,rilFoto:1,rilChiudi:1};
+function chiaveCache(f,a){ return f+'|'+JSON.stringify(a.slice(f==='rilElencoRilevatori'?0:1)); }
+
+function rilDaTesto(t){ try{ return JSON.parse(t); }catch(e){ return null; } }
+function chiaveOp(f,a){ if(f==='rilSalva'){ var r=rilDaTesto(a[1]); return r?'S:'+r.id:''; } if(f==='rilFoto') return 'F:'+a[1]+':'+a[2]; if(f==='rilChiudi'){ var c=rilDaTesto(a[1]); return c?'C:'+c.id:''; } if(f==='rilNuovo'){ var n=rilDaTesto(a[1]); return n?'N:'+n.id:''; } return ''; }
+var rilIdOp=function(o){ return (o.k||'').split(':')[1]||''; };
+
+var catena=Promise.resolve();
+function accoda(f,a){ catena=catena.then(function(){ return accoda1(f,a); }, function(){ return accoda1(f,a); }); return catena; }
+async function accoda1(f,a){ var k=chiaveOp(f,a), Q=await qTutti();
+  /* stessa scheda già in coda e non ancora partita: si aggiorna quella (niente doppioni), salvo che dopo ci sia una chiusura */
+  if(k && (f==='rilSalva'||f==='rilFoto')){ for(var i=Q.length-1;i>=0;i--){ var o=Q[i]; if(o.k==='C:'+rilIdOp({k:k})) break; if(o.k===k){ o.a=a; o.t=Date.now(); o.tent=0; o.err=''; await qPut(o); sync(300); return; } } }
+  await qPut({f:f,a:a,k:k,t:Date.now(),tent:0,err:''}); stato(); sync(300); }
+
+/* in coda ma non ancora sul server: si sovrappone a quello che arriva dallo script */
+async function sovrapponi(f,a,r){ var Q=await qTutti(); if(!Q.length) return r;
+  if(f==='rilElenco' && Array.isArray(r)){ var m={}; r.forEach(function(x){ m[x.id]=x; });
+    Q.forEach(function(o){ if(o.f==='rilSalva'||o.f==='rilNuovo'||o.f==='rilChiudi'){ var x=rilDaTesto(o.a[1]); if(!x) return; if(o.f==='rilChiudi'){ x.stato='completato'; x.chiuso=x.chiuso||new Date(o.t).toISOString(); } delete x._pend; m[x.id]=Object.assign({},m[x.id]||{},x); } });
+    return Object.keys(m).map(function(k){ return m[k]; }); }
+  if(f==='rilFotoLeggi' && r && typeof r==='object'){ var F=Object.assign({},r); Q.forEach(function(o){ if(o.f==='rilFoto' && o.a[1]===a[1]) F[o.a[2]]=o.a[3]; }); return F; }
+  return r; }
+
+async function chiama(f,a){
+  if(CODA[f]){ if(f==='rilChiudi'){ var cc=rilDaTesto(a[1]); if(cc){ window.RV2_CHIUSI=window.RV2_CHIUSI||{}; window.RV2_CHIUSI[cc.id]=1; } }
+    await accoda(f,a); window.RV2_INCODA=true;
+    if(f==='rilSalva'){ var r=rilDaTesto(a[1])||{}; return {agg:r.agg||new Date().toISOString()}; }
+    if(f==='rilFoto') return true;
+    if(f==='rilChiudi') return {pdf:'', agg:new Date().toISOString(), foto:0, inCoda:true};
+    return {}; }
+  if(LETTURE[f]){ var k=chiaveCache(f,a);
+    if(navigator.onLine===false){ var c0=await cGet(k); if(c0!=null) return sovrapponi(f,a,c0); var e0=new Error('Connessione assente: riprova quando hai campo'); e0.rete=true; throw e0; }
+    try{ var x=await rete(f,a,f==='rilScheda'||f==='rilPdf'?30000:12000); cSet(k,x); if(f==='rilElenco') online(true); return sovrapponi(f,a,x); }
+    catch(e){ if(e.server) throw e; var c=await cGet(k); if(c!=null){ online(false); return sovrapponi(f,a,c); } throw e; } }
+  /* il resto (login, ordini materiali, lavori eseguiti) passa diretto dallo script */
+  return rete(f,a,30000); }
+
+/* stesse chiamate che il motore fa alla pagina Google (google.script.run) */
+var corsa=function(){ var ok=null, ko=null, h={ withSuccessHandler:function(fn){ ok=fn; return p; }, withFailureHandler:function(fn){ ko=fn; return p; }, withUserObject:function(){ return p; } };
+  var p=new Proxy(h,{ get:function(t,n){ return n in t ? t[n] : function(){ var a=[].slice.call(arguments); chiama(n,a).then(function(r){ ok&&ok(r); }, function(e){ ko&&ko(e); }); }; } }); return p; };
+window.google={script:{run:new Proxy({},{ get:function(t,n){ return corsa()[n]; } })}};
+
+/* ---------------- invio della coda ---------------- */
+var inCorso=false, tSync=null, ultimoOk=null, bloccoLogin=false, ultimoErr='';
+function sync(ms){ clearTimeout(tSync); tSync=setTimeout(svuota, ms||0); }
+async function svuota(){ if(inCorso) return; inCorso=true; ultimoErr='';
+  try{ var Q=await qTutti(), i=0;
+    for(var j=0;j<Q.length;j++){ var o=Q[j]; if(o.tent>=5) continue; var s=sess(); if(!s||!s.token){ bloccoLogin=true; break; }
+      i++; stato('Invio '+i+' di '+Q.filter(function(x){ return x.tent<5; }).length+'…');
+      var a=o.a.slice(); a[0]=s.token;                      /* sempre il PIN dell'accesso attuale */
+      try{ await rete(o.f,a,o.f==='rilChiudi'?120000:60000); await qDel(o.n); bloccoLogin=false; online(true); }
+      catch(e){ if(e.rete){ online(false); ultimoErr=''; break; }
+        if(SCADUTO.test(e.message)){ bloccoLogin=true; ultimoErr=e.message; break; }
+        o.tent++; o.err=e.message; await qPut(o); ultimoErr=e.message; } }
+  }finally{ inCorso=false; }
+  var R=await qTutti(); stato(); if(R.some(function(o){ return o.tent<5; }) && !bloccoLogin) sync(60000);
+  if(!R.length && window.RIL_HOOK && !(window.RIL&&RIL.cur)){ try{ /* elenco aggiornato con lo stato vero (PDF pronti) */ document.querySelector('[data-rvagg]') && document.querySelector('[data-rvagg]').click(); }catch(e){} } }
+window.addEventListener('online', function(){ online(true); sync(500); });
+window.addEventListener('offline', function(){ online(false); });
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') sync(800); });
+
+/* ---------------- stato visibile in alto ---------------- */
+var isOnline=navigator.onLine!==false;
+function online(v){ if(isOnline!==v){ isOnline=v; stato(); } }
+async function stato(testo){ var b=document.getElementById('rv2Stato'); var Q=await qTutti(); window.RV2_CHIUSI={}; Q.forEach(function(o){ if(o.f==='rilChiudi') window.RV2_CHIUSI[rilIdOp(o)]=1; }); if(!b) return; var n=Q.filter(function(o){ return o.tent<5; }).length, er=Q.length-n, cl='ok', t;
+  if(testo){ cl='wait'; t=testo; }
+  else if(bloccoLogin && Q.length){ cl='bad'; t='Accedi di nuovo per inviare '+Q.length+(Q.length===1?' modifica':' modifiche'); }
+  else if(er){ cl='bad'; t=er+(er===1?' invio non riuscito':' invii non riusciti')+' · tocca'; }
+  else if(!isOnline){ cl='off'; t='Offline'+(n?' · '+n+' da inviare':' · lavori sul telefono'); }
+  else if(n){ cl='wait'; t=n+(n===1?' modifica da inviare':' modifiche da inviare'); }
+  else t='Tutto inviato';
+  b.innerHTML='<button type="button" class="'+cl+'"><i></i>'+t+'</button>'; }
+function nomeOp(o){ var r=(o.f==='rilFoto')?null:rilDaTesto(o.a[1]), cli=r&&r.cliente&&r.cliente.nome||'';
+  return ({rilSalva:'Misure',rilNuovo:'Nuovo sopralluogo',rilFoto:'Foto',rilChiudi:'Chiusura e PDF'}[o.f]||o.f)+(cli?' · '+cli:'')+(o.err?' — '+o.err:''); }
+async function mostraCoda(){ var Q=await qTutti(); var d=document.createElement('div'); d.id='rv2Coda';
+  d.innerHTML='<div><h3>'+(Q.length?'Da inviare in ufficio':'Tutto inviato')+'</h3>'+(Q.length?'<ul>'+Q.map(function(o){ return '<li>'+(o.tent>=5?'⚠ ':'⏳ ')+nomeOp(o).replace(/</g,'&lt;')+'</li>'; }).join('')+'</ul><p style="color:#666;font-size:13px">Restano nel telefono finché non arrivano allo script: parte tutto da solo quando c’è rete o quando riapri l’app.</p>':'<p>Misure, foto e chiusure sono arrivate in ufficio.</p>')
+    +'<div class="r"><button type="button" data-x>Chiudi</button>'+(Q.length?'<button type="button" class="p" data-s>Invia adesso</button>':'')+'</div></div>';
+  document.body.appendChild(d);
+  d.addEventListener('click', async function(e){ if(e.target===d||e.target.closest('[data-x]')){ d.remove(); return; }
+    if(e.target.closest('[data-s]')){ var Q2=await qTutti(); for(var i=0;i<Q2.length;i++){ if(Q2[i].tent>=5){ Q2[i].tent=0; await qPut(Q2[i]); } } bloccoLogin=false; d.remove(); svuota(); } }); }
+
+/* ---------------- barra in basso (come un'app) ---------------- */
+var VOCI=[['da','📋','Lavoro'],['ril','✅','Eseguiti'],['nuovo','＋','Nuovo'],['cal','📅','Agenda'],['mat','🛒','Materiali']];
+function barra(){ var n=document.createElement('nav'); n.id='rv2Nav'; n.setAttribute('aria-label','Sezioni');
+  n.innerHTML=VOCI.map(function(v){ return '<button type="button" data-v="'+v[0]+'" class="'+(v[0]==='nuovo'?'nuovo':'')+'"><span>'+v[1]+'</span>'+v[2]+'</button>'; }).join('');
+  document.body.appendChild(n);
+  n.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return; var v=b.dataset.v;
+    try{ if(window.RIL && RIL.cur){ try{ RIL.salva(RIL.cur); }catch(x){} RIL.cur=null; } if(window.RIL_HOOK) RIL_HOOK.render(); }catch(x){}
+    setTimeout(function(){ var t=v==='nuovo'?document.querySelector('[data-rvnuovo]'):document.querySelector('[data-rvvista="'+v+'"]'); if(t) t.click(); evidenzia(v==='nuovo'?null:v); window.scrollTo(0,0); },30); });
+  var s=document.createElement('div'); s.id='rv2Stato'; document.body.appendChild(s); s.addEventListener('click', mostraCoda); stato(); }
+function evidenzia(v){ document.querySelectorAll('#rv2Nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); }
+document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-rvvista]'); if(b) evidenzia(b.dataset.rvvista); if(e.target.closest&&e.target.closest('[data-rvapri]')) evidenzia(null); }, true);
+
+/* ---------------- motore: quello incluso nell'app, o uno più nuovo già scaricato ---------------- */
+async function motore(){ var ultimo=localStorage.getItem('rv2_ver_server')||'', m=await mGet('motore');
+  if(m && m.v && m.v===ultimo && m.v!==MOTORE_V) return m.t;
+  var r=await fetch('motore.json',{cache:'force-cache'}); if(!r.ok) throw new Error('Motore non trovato ('+r.status+')'); return r.text(); }
+/* controllo in sottofondo: se in ufficio il motore è cambiato, lo scarico per la prossima apertura */
+async function controllaVersione(){ try{ var v=await rete('rilVersione',[],15000); localStorage.setItem('rv2_ver_server',v); if(v===MOTORE_V) return; var m=await mGet('motore'); if(m&&m.v===v) return;
+  var x=await rete('rilPacchetto',[0],60000), s=x.pezzo; for(var i=1;i<x.tot;i++){ var y=await rete('rilPacchetto',[i],60000); s+=y.pezzo; }
+  JSON.parse(s); await mSet('motore',{v:v,t:s}); avvisoAgg(); }catch(e){} }
+function avvisoAgg(){ var d=document.createElement('button'); d.type='button'; d.textContent='Nuova versione pronta · tocca per riavviare';
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;border:0;border-radius:12px;padding:12px;background:#1b1b1b;color:#fff;font:600 14px system-ui,-apple-system,sans-serif';
+  d.onclick=function(){ location.reload(); }; document.body.appendChild(d); }
+
+async function avvia(){ await apriDb(); msg('Apro…');
+  var t=await motore(), P=JSON.parse(t);
+  /* messaggio corretto quando la chiusura resta in coda */
+  P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
+    .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
+  var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
+  document.getElementById('rvBoot').remove(); document.body.insertAdjacentHTML('afterbegin', P.body); document.body.classList.add('rv2');
+  var sc=document.createElement('script'); sc.textContent=P.js; document.body.appendChild(sc);
+  barra(); evidenzia('da'); sync(2000); setTimeout(controllaVersione, 8000);
+  if(navigator.storage && navigator.storage.persist) try{ navigator.storage.persist(); }catch(e){}
+}
+avvia().catch(function(e){ msg(''); errore(e.message||String(e)); });
+})();
+</script></body></html>

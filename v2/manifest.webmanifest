@@ -1,0 +1,17 @@
+{
+ "name": "Rilievo misure · Maestri Ombra Luce",
+ "short_name": "Rilievo MOL",
+ "lang": "it",
+ "id": "rilievo-mol-v2",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#1b1b1b",
+ "orientation": "portrait",
+ "icons": [
+  {"src": "../icona-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "../icona-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "../icona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}
