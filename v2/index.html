@@ -17,13 +17,25 @@ body{margin:0}
 #rv2Stato .ok{background:#e8f5ec;color:#1e6b3a}#rv2Stato .wait{background:#fff3df;color:#8a5200}#rv2Stato .off{background:#eceff3;color:#3d4652}#rv2Stato .bad{background:#fdecea;color:#8a1c12}
 #rv2Stato i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
 /* ---- barra di navigazione in basso ---- */
-#rv2Nav{position:fixed;left:0;right:0;bottom:0;z-index:9997;background:#1b1b1b;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.18)}
+#rv2Nav{position:fixed;left:0;right:0;bottom:0;z-index:9997;background:#1b1b1b;display:grid;grid-template-columns:repeat(6,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.18)}
 #rv2Nav button{background:none;border:0;color:#bdbdbd;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 10.5px/1.1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:4px 0;-webkit-tap-highlight-color:transparent}
 #rv2Nav button span{font-size:21px;line-height:1}#rv2Nav button.on{color:#f39a3b}
 #rv2Nav button.nuovo span{background:#f39a3b;color:#1b1b1b;border-radius:12px;width:40px;height:30px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
 body.rv2 .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important;padding-top:calc(30px + env(safe-area-inset-top))}
 /* app: pulsanti e campi comodi da toccare */
-body.rv2 .rvbtns{display:none!important}
+body.rv2 .rvbtns,body.rv2 .rvhi .rvstato{display:none!important}
+/* finestre (nuovo sopralluogo e simili): pannello dal basso, pieno schermo in larghezza */
+body.rv2 .svbg.rvmod{position:fixed!important;inset:0!important;z-index:99995!important;background:rgba(0,0,0,.45)!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;padding:0!important}
+body.rv2 .rvmod .svbox{width:100%!important;max-width:560px!important;margin:0!important;border-radius:22px 22px 0 0!important;padding:10px 18px calc(18px + env(safe-area-inset-bottom))!important;max-height:94vh;overflow:auto;background:#fff!important;box-shadow:0 -10px 30px rgba(0,0,0,.25)!important;display:flex!important;flex-direction:column!important;gap:14px!important;box-sizing:border-box}
+body.rv2 .rvmod .svbox:before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:#d6d6d6;margin:2px auto 4px}
+body.rv2 .rvmod .svbox h3{font-size:19px!important;text-transform:none!important;letter-spacing:0!important;color:#1b1b1b!important;margin:0 0 2px!important}
+body.rv2 .rvmod .rf{display:flex!important;flex-direction:column!important;gap:6px!important;margin:0!important}
+body.rv2 .rvmod .rf .rl{font-size:13px;font-weight:600;color:#555}
+body.rv2 .rvmod input,body.rv2 .rvmod textarea{width:100%!important;box-sizing:border-box;border:1px solid #d9d9d9!important;border-radius:12px!important;padding:12px 14px!important;background:#fafafa!important}
+body.rv2 .rvmod .row{display:grid!important;grid-template-columns:1fr 1.6fr;gap:10px!important;margin-top:6px!important}
+body.rv2 .rvmod .row .btn{min-height:50px;border-radius:14px;font-weight:700;font-size:16px}
+/* Eseguiti: rilievi / sopralluoghi */
+#rv2Seg{display:flex;background:#eee;border-radius:12px;padding:3px;margin:4px 0 12px}#rv2Seg button{flex:1;border:0;background:none;border-radius:9px;padding:10px;font:600 14px system-ui,-apple-system,sans-serif;color:#555}#rv2Seg button.on{background:#fff;color:#1b1b1b;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 body.rv2 .btn,body.rv2 .rchip,body.rv2 .rfb,body.rv2 .rpi{min-height:44px}
 body.rv2 input,body.rv2 select,body.rv2 textarea{font-size:16px!important}
 body.rv2 .rli{padding:14px!important;border-radius:14px!important}
@@ -156,7 +168,7 @@ async function mostraCoda(){ var Q=await qTutti(); var d=document.createElement(
     if(e.target.closest('[data-s]')){ var Q2=await qTutti(); for(var i=0;i<Q2.length;i++){ if(Q2[i].tent>=5){ Q2[i].tent=0; await qPut(Q2[i]); } } bloccoLogin=false; d.remove(); svuota(); } }); }
 
 /* ---------------- barra in basso (come un'app) ---------------- */
-var VOCI=[['da','📋','Lavoro'],['ril','✅','Eseguiti'],['nuovo','＋','Nuovo'],['cal','📅','Agenda'],['mat','🛒','Materiali']];
+var VOCI=[['da','📋','Lavoro'],['ril','✅','Eseguiti'],['nuovo','＋','Nuovo'],['lav','🛠','Lavori'],['cal','📅','Agenda'],['mat','🛒','Materiali']];
 function barra(){ var n=document.createElement('nav'); n.id='rv2Nav'; n.setAttribute('aria-label','Sezioni');
   n.innerHTML=VOCI.map(function(v){ return '<button type="button" data-v="'+v[0]+'" class="'+(v[0]==='nuovo'?'nuovo':'')+'"><span>'+v[1]+'</span>'+v[2]+'</button>'; }).join('');
   document.body.appendChild(n);
@@ -164,7 +176,13 @@ function barra(){ var n=document.createElement('nav'); n.id='rv2Nav'; n.setAttri
     try{ if(window.RIL && RIL.cur){ try{ RIL.salva(RIL.cur); }catch(x){} RIL.cur=null; } if(window.RIL_HOOK) RIL_HOOK.render(); }catch(x){}
     setTimeout(function(){ var t=v==='nuovo'?document.querySelector('[data-rvnuovo]'):document.querySelector('[data-rvvista="'+v+'"]'); if(t) t.click(); evidenzia(v==='nuovo'?null:v); window.scrollTo(0,0); },30); });
   var s=document.createElement('div'); s.id='rv2Stato'; document.body.appendChild(s); s.addEventListener('click', mostraCoda); stato(); }
-function evidenzia(v){ document.querySelectorAll('#rv2Nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); }
+var vistaEs='ril';
+function segmento(){ var p=document.getElementById('pRil'); if(!p) return; var h=[].slice.call(p.querySelectorAll('h3')).find(function(x){ return /Rilievi eseguiti|Sopralluoghi eseguiti/.test(x.textContent); });
+  if(!h || document.getElementById('rv2Seg')) return; vistaEs=/Sopralluoghi/.test(h.textContent)?'sop':'ril';
+  var d=document.createElement('div'); d.id='rv2Seg'; d.innerHTML='<button type="button" data-s="ril" class="'+(vistaEs==='ril'?'on':'')+'">📏 Rilievi</button><button type="button" data-s="sop" class="'+(vistaEs==='sop'?'on':'')+'">🧭 Sopralluoghi</button>';
+  h.parentNode.insertBefore(d,h); d.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var t=document.querySelector('[data-rvvista="'+b.dataset.s+'"]'); if(t) t.click(); evidenzia('ril'); }); }
+new MutationObserver(function(){ segmento(); }).observe(document.documentElement,{childList:true,subtree:true});
+function evidenzia(v){ if(v==='sop') v='ril'; document.querySelectorAll('#rv2Nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); }
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-rvvista]'); if(b) evidenzia(b.dataset.rvvista); if(e.target.closest&&e.target.closest('[data-rvapri]')) evidenzia(null); }, true);
 
 /* ---------------- motore: quello incluso nell'app, o uno più nuovo già scaricato ---------------- */
