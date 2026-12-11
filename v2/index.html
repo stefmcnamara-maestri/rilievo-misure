@@ -47,6 +47,7 @@ body.rv2 .rli{padding:14px!important;border-radius:14px!important}
 #rv2Home{position:fixed;inset:0;z-index:9990;background:#f3f2ee;overflow:auto;font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b1b1b;padding:calc(env(safe-area-inset-top) + 40px) 18px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;display:none}
 body.rv2home #rv2Home{display:block}body.rv2home #rv2Nav{display:none}body.rv2home .wrap{visibility:hidden}
 #rv2Home .hh{display:flex;align-items:center;gap:12px;margin:0 auto 6px;max-width:560px}#rv2Home .hh img{height:42px;width:auto}
+#rv2Home .molBack{flex:none;background:#1b1b1b;color:#fff;text-decoration:none;border-radius:12px;padding:10px 14px;font:700 15px system-ui,-apple-system,sans-serif}
 #rv2Home .hh b{font-size:13px;letter-spacing:.12em;color:#666;border-left:2px solid #f39a3b;padding-left:12px}
 #rv2Home .ciao{max-width:560px;margin:18px auto 16px;display:flex;align-items:center;gap:10px}#rv2Home .ciao span{flex:1;font-size:20px}#rv2Home .ciao small{display:block;font-size:13px;color:#777;margin-top:2px}
 #rv2Home .ciao button{border:1px solid #ddd;background:#fff;border-radius:12px;padding:10px 14px;font:600 14px system-ui,-apple-system,sans-serif;color:#333}
@@ -93,7 +94,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-11b';
+var APP_V='2026-12-11c';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -252,7 +253,7 @@ function homeRender(){ var h=document.getElementById('rv2Home'); if(!h){ h=docum
   var s=sess()||{}, logo=document.querySelector('.sitehead img.logo'), nDa=num('[data-rvvista="da"]'), nEs=num('[data-rvvista="ril"]')+num('[data-rvvista="sop"]');
   var cnt={da:nDa, ril:0, nuovo:0, lav:0, cal:0, mat:0}, sub=Object.assign({},HOME_SUB); if(nDa) sub.da=nDa+(nDa===1?' lavoro da fare':' lavori da fare'); else sub.da='Niente da fare'; if(nEs) sub.ril=nEs+(nEs===1?' chiuso':' chiusi');
   var ora=new Date().getHours(), sal=ora<13?'Buongiorno':ora<18?'Buon pomeriggio':'Buonasera';
-  h.innerHTML='<div class="hh">'+(logo?'<img src="'+logo.src+'" alt="Maestri Ombra Luce">':'')+'<b>RILIEVO MISURE</b></div>'
+  h.innerHTML='<div class="hh">'+(window.MOLAndroid?'<a href="../../gestionale/app.html" class="molBack" aria-label="Torna a MOL">‹ MOL</a>':'')+(logo?'<img src="'+logo.src+'" alt="Maestri Ombra Luce">':'')+'<b>RILIEVO MISURE</b></div>'
     +'<div class="ciao"><span>'+sal+(s.nome?' <b>'+String(s.nome).replace(/</g,'&lt;').split(' ')[0]+'</b>':'')+'<small>Cosa vuoi fare?</small></span><button type="button" data-hagg aria-label="Aggiorna">↻</button></div>'
     +'<div class="grid">'+VOCI.map(function(v){ return '<button type="button" class="tile'+(v[0]==='nuovo'?' nuovo':'')+'" data-hv="'+v[0]+'">'+(cnt[v[0]]?'<span class="n">'+cnt[v[0]]+'</span>':'')+'<span class="ic">'+v[1]+'</span><span><span class="t" style="display:block">'+v[2]+'</span><span class="s" style="display:block">'+sub[v[0]]+'</span></span></button>'; }).join('')+'</div>'
     +'<div class="ver">Maestri Ombra Luce · app '+APP_V+'</div>'; }
