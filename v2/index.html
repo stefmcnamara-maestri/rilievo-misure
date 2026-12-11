@@ -74,10 +74,12 @@ body.rv2 .r3{gap:10px!important}body.rv2 .r3 small{font-size:12px}
 body.rv2 .rf.rmiss input,body.rv2 .rf.rmiss .rchips{outline:none!important}body.rv2 .rf.rmiss{border-color:#f5c48a!important;background:#fffaf2!important}
 body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.rv2 .resbox{margin:0 0 12px}
 .st2bar{display:flex;gap:6px;overflow-x:auto;margin:6px -4px 14px;padding:2px 4px;scrollbar-width:none}.st2bar::-webkit-scrollbar{display:none}
-.st2bar button{flex:1 1 0;border:0;background:#f1eee9;color:#555;border-radius:14px;padding:10px 12px;font:600 12.5px system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;white-space:nowrap}
+.st2bar button{flex:1 0 auto;border:0;background:#f1eee9;color:#555;border-radius:14px;padding:10px 7px;font:600 12px system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;white-space:nowrap}
 .st2bar button span{font-size:19px;line-height:1}.st2bar button.on{background:#1b1b1b;color:#fff}.st2bar button.ok:not(.on){background:#e5f4ea;color:#1e6b3a}
 .st2nav{display:flex;gap:10px;margin-top:6px}.st2nav button{flex:1;min-height:50px;border-radius:14px;border:1px solid #ddd;background:#fff;font:700 15px system-ui,-apple-system,sans-serif}.st2nav button.av{background:#f39a3b;border-color:#f39a3b;color:#1b1b1b}
 .st2hide{display:none!important}
+#pRil .st2tit{border-top:1px solid #e4e0d8;padding-top:14px;margin-top:6px}#pRil .st2tit b{font-size:16px}
+#pRil .st2cons{margin-top:14px;padding-top:14px;border-top:2px dashed #e4e0d8}
 #st2prod{display:flex;gap:8px;overflow-x:auto;margin:10px 0 4px;padding:2px;scrollbar-width:none}#st2prod::-webkit-scrollbar{display:none}
 #st2prod button{flex:none;border:1px solid #e4e0d8;background:#fff;border-radius:99px;padding:9px 14px;font:600 14px system-ui,-apple-system,sans-serif;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #st2prod button.on{background:#1b1b1b;color:#fff;border-color:#1b1b1b}#st2prod button i{font-style:normal;margin-left:4px}
@@ -94,7 +96,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-11c';
+var APP_V='2026-12-11d';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -278,26 +280,51 @@ if('serviceWorker' in navigator){ var avevaSw=!!navigator.serviceWorker.controll
 
 /* ---------------- schede di rilievo: un prodotto alla volta, divise in passi ---------------- */
 var ST2={step:{}, cur:null, visti:{}, auto:{}};
-var PASSI=[['prev','📋','Preventivo'],['mis','📏','Misure'],['opz','⚙️','Opzioni'],['foto','📷','Foto e note'],['prod','🧩','Prodotto']];
+var PASSI=[['prev','📋','Preventivo'],['mis','📏','Misure'],['car','🔧','Caratteristiche'],['telo','🧵','Telo'],['foto','📷','Foto e note']];
+/* in che passo va ogni campo (stesse chiavi del motore per tutte le famiglie) */
+var K_MIS={amb:1,tipo:1,Lmuro:1,L:1,S:1,Hc:1,Hatt:1,rif:1,Hpost:1,Hant:1,Hcen:1,Hbase:1,W:1,B:1,H:1,qty:1,posa:1};
+var K_CAR=['staffe','staffeNota','comando','motTipo','soccorso','Harg','Hbast','presa','espo','attacco','ostacoli','muro','lato','frangi','tettino'];
+var K_CASA={casa:1,scale:1,ascensore:1,accesso:1};
+var CAT_TIPO={'Tende a bracci':'bracci','Tende a barra quadra':'bracci','Tende cassonate totali':'cassonata','Tende semi cassonate':'semi','Tende a caduta':'caduta','Tende a capanno':'capanno'};
+function chiave(c){ var e=c.querySelector('[data-rv],[data-rsel],[data-rmul],[data-rtt]'); if(!e) return ''; return e.dataset.rv||e.dataset.rsel||e.dataset.rmul||e.dataset.rtt||''; }
+function passoDi(c,k){ if(K_CASA[k]) return 'foto'; if(c.querySelector('[data-rtt]') || /^(tt|telo|tess|tessuto|colTelo)/i.test(k)) return 'telo';
+  if(K_MIS[k]) return 'mis'; if(K_CAR.indexOf(k)>=0) return 'car';
+  if(c.querySelector('input[type=number]') && !/^H(arg|bast)$/.test(k)) return 'mis'; return 'car'; }
 function marca(sec){ var ok=false, rc=sec.querySelector('.rcampi');
-  if(rc){ [].forEach.call(rc.children,function(c){ c.dataset.st=c.querySelector('.rq')?'mis':'opz'; }); ok=true; }
+  if(rc){ var C=[].slice.call(rc.children), car=[], casa=[];
+    C.forEach(function(c){ var k=chiave(c), st=passoDi(c,k); c.dataset.st=st; c.dataset.k=k; if(st==='car') car.push(c); if(st==='foto') casa.push(c); });
+    /* tipologia di tenda: è già scelta con il prodotto (es. Tende a bracci) → la compilo da sola e non la ripropongo */
+    var tf=rc.querySelector('[data-rsel="tipo"][data-val="bracci"]'), h=((sec.querySelector('.rch h3')||{}).textContent||''), cat=Object.keys(CAT_TIPO).find(function(x){ return h.indexOf(x)>=0; });
+    if(tf&&cat){ var box=tf.closest('.rf'); box.dataset.st='nascosto';
+      if(!box.querySelector('.rchip.on') && !ST2.auto['t'+sec.id]){ ST2.auto['t'+sec.id]=1; var b=box.querySelector('[data-val="'+CAT_TIPO[cat]+'"]'); if(b) setTimeout(function(){ b.click(); },0); } }
+    /* caratteristiche nell'ordine di lavoro: staffe, comando, esposizione, attacco, ostacoli, muro, lato */
+    car.sort(function(a,b){ var i=K_CAR.indexOf(a.dataset.k), j=K_CAR.indexOf(b.dataset.k); return (i<0?99:i)-(j<0?99:j); }).forEach(function(c){ rc.appendChild(c); });
+    if(casa.length){ var t=document.createElement('div'); t.className='rf rwide st2tit'; t.dataset.st='foto'; t.innerHTML='<b>🏠 Abitazione e accesso</b>'; rc.appendChild(t); casa.forEach(function(c){ rc.appendChild(c); }); }
+    ok=true; }
   var la=sec.querySelector('.rlato'); if(la){ la.dataset.st='mis'; }
   var rb=sec.querySelector('.resbox'); if(rb) rb.dataset.st='prev';
   var fo=sec.querySelector('.rfoto'); if(fo) fo.dataset.st='foto';
-  var no=sec.querySelector('[data-rnote]'); if(no&&no.closest('.rf')) no.closest('.rf').dataset.st='foto';
-  var fi=sec.querySelector('.rfiltri'); if(fi) fi.dataset.st='prod';
-  var pr=sec.querySelector('.rprod'); if(pr) pr.dataset.st='prod';
+  var no=sec.querySelector('[data-rnote]'); if(no&&no.closest('.rf')){ var nf=no.closest('.rf'); nf.dataset.st='foto'; var rl=nf.querySelector('.rl'); if(rl) rl.textContent='📝 Note su questo prodotto'; }
+  /* "Altri prodotti consigliati": sempre visibili in fondo alla scheda, subito prima di "Aggiungi un prodotto" */
+  var fi=sec.querySelector('.rfiltri'), pr=sec.querySelector('.rprod');
+  if(fi||pr){ var w=document.createElement('div'); w.className='st2cons'; if(fi) w.appendChild(fi); if(pr){ w.appendChild(pr); var tb=pr.querySelector(':scope > b'); if(tb&&tb.firstChild&&tb.firstChild.nodeType===3) tb.firstChild.nodeValue='Altri prodotti consigliati '; } sec.appendChild(w); filtraCons(sec,pr); }
   return ok; }
+/* consigliati della stessa tipologia (es. solo tende a bracci) */
+function filtraCons(sec,pr){ if(!pr) return; var on=sec.querySelector('[data-rsel="tipo"].rchip.on'); if(!on) return; var t=on.dataset.val;
+  var RX={bracci:/bracci|barra quadra/i, cassonata:/cassonat/i, semi:/semi\s*cassonat|semicassonat/i, caduta:/caduta|verticale/i, capanno:/capanno|tmg/i, molla:/molla/i}[t]; if(!RX) return;
+  var L=[].slice.call(pr.querySelectorAll('.rpi')); var ok=L.filter(function(b){ return RX.test(b.textContent) || b.classList.contains('on'); });
+  if(ok.length) L.forEach(function(b){ if(ok.indexOf(b)<0) b.style.display='none'; }); }
 function passiDi(sec){ return PASSI.filter(function(p){ return sec.querySelector('[data-st="'+p[0]+'"]'); }); }
 function mostraPasso(sec, k){ var id=sec.id; ST2.step[id]=k; sec.querySelectorAll('[data-st]').forEach(function(e){ e.classList.toggle('st2hide', e.dataset.st!==k); });
+  var ng=document.querySelector('[data-rnotegen]'); if(ng){ var f=ng.closest('.rf'); if(f) f.style.display=ng.value.trim()?'':'none'; }
   var P=passiDi(sec), i=P.findIndex(function(p){ return p[0]===k; });
-  var bar=sec.querySelector('.st2bar'); if(bar) bar.innerHTML=P.map(function(p){ var fatto=p[0]==='mis'?!sec.querySelector('[data-st="mis"].rmiss'):p[0]==='foto'?!!sec.querySelector('.rft'):p[0]==='prod'?!!sec.querySelector('.rpi.on'):false;
+  var bar=sec.querySelector('.st2bar'); if(bar) bar.innerHTML=P.map(function(p){ var fatto=p[0]==='mis'?!sec.querySelector('[data-st="mis"].rmiss'):p[0]==='car'?!sec.querySelector('[data-st="car"].rmiss'):p[0]==='foto'?!!sec.querySelector('.rft'):p[0]==='telo'?!!sec.querySelector('[data-st="telo"] .on, [data-st="telo"] .ttchip.on'):false;
     return '<button type="button" data-st2="'+p[0]+'" class="'+(p[0]===k?'on':'')+(fatto?' ok':'')+'"><span>'+(fatto&&p[0]!==k?'✓':p[1])+'</span>'+p[2]+'</button>'; }).join('');
   var nv=sec.querySelector('.st2nav'); if(nv) nv.innerHTML=(i>0?'<button type="button" data-st2="'+P[i-1][0]+'">‹ '+P[i-1][2]+'</button>':'')+(i<P.length-1?'<button type="button" class="av" data-st2="'+P[i+1][0]+'">'+P[i+1][2]+' ›</button>':''); }
 function passi(sec){ if(sec.dataset.st2done) return; sec.dataset.st2done='1'; if(!marca(sec)) return;
   var P=passiDi(sec); if(P.length<2) return;
   var bar=document.createElement('div'); bar.className='st2bar'; var h=sec.querySelector('.rch'); if(h) h.after(bar); else sec.prepend(bar);
-  var nv=document.createElement('div'); nv.className='st2nav'; sec.appendChild(nv);
+  var nv=document.createElement('div'); nv.className='st2nav'; var cons=sec.querySelector('.st2cons'); if(cons) cons.before(nv); else sec.appendChild(nv);
   var k=ST2.step[sec.id]; if(!k||!P.some(function(p){ return p[0]===k; })) k=P[0][0]==='prev'?'prev':'mis';
   mostraPasso(sec,k); }
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-st2]'); if(!b) return; var sec=b.closest('section.rcard'); if(!sec) return;
@@ -340,6 +367,14 @@ async function avvia(){ await apriDb(); msg('Apro…');
   P.js=P.js.replace("cat:CATEGORIE.includes(n.cat)?n.cat:'Complementi outdoor'","cat:n.cat||'Complementi outdoor'");
   /* le personalizzazioni salvate dal configuratore del Gestionale restano sue: il motore dei rilievi usa una chiave a parte */
   P.js=P.js.split("'mol_pers'").join("'mol_pers_ril'").replace("CAT.prod.map(p=>{ const b=ORIG.prod[p.id];","CAT.prod.filter(p=>ORIG.prod[p.id]).map(p=>{ const b=ORIG.prod[p.id];");
+  /* muro: mattoni, cemento, forato e tufo separati; abitazione e accesso per ogni prodotto (prima delle note) */
+  P.js=P.js.split("['pieno','Mattoni / cemento pieno'],['forato','Forato / tufo']").join("['mattoni','Mattoni'],['cemento','Cemento'],['forato','Forato'],['tufo','Tufo']");
+  P.js=P.js.replace("Object.values(FAM).forEach(f=>f.campi.unshift(F_AMB));",
+    "const F_CASA=[{k:'casa', t:'sel', l:'Tipo di abitazione', o:[['villa','Villa / casa indipendente'],['schiera','Villetta a schiera'],['condominio','Condominio'],['negozio','Negozio / ufficio'],['altro','Altro']]},"
+    +"{k:'scale', t:'sel', l:'Scale', o:[['no','Nessuna'],['si','Sì'],['strette','Strette']]},{k:'ascensore', t:'sel', l:'Ascensore', o:[['si','Sì'],['no','No'],['piccolo','Piccolo']]},"
+    +"{k:'accesso', t:'multi', l:'Installazione e trasporto', o:[['libera','Installazione libera'],['trasporto','Trasporto ok'],['corda','Tiro a corda'],['piano','Tiro al piano']]}];"
+    +"Object.values(FAM).forEach(f=>{ f.campi.unshift(F_AMB); f.campi.push(...F_CASA); });");
+  P.js=P.js.split("campi:[F_AMB,").join("campi:[F_AMB,...F_CASA,");
   P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
     .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
   var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
