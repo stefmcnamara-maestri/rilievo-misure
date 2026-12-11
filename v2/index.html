@@ -93,7 +93,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-11a';
+var APP_V='2026-12-11b';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -334,6 +334,11 @@ function avvisoAgg(){ var d=document.createElement('button'); d.type='button'; d
 async function avvia(){ await apriDb(); msg('Apro…');
   var t=await motore(), P=JSON.parse(t);
   /* messaggio corretto quando la chiusura resta in coda */
+  /* il configuratore del Gestionale (stesso indirizzo) salva nel telefono i prodotti inseriti a mano:
+     nel motore quella parte gira prima che l'elenco CATEGORIE esista → la rendo sicura */
+  P.js=P.js.replace("cat:CATEGORIE.includes(n.cat)?n.cat:'Complementi outdoor'","cat:n.cat||'Complementi outdoor'");
+  /* le personalizzazioni salvate dal configuratore del Gestionale restano sue: il motore dei rilievi usa una chiave a parte */
+  P.js=P.js.split("'mol_pers'").join("'mol_pers_ril'").replace("CAT.prod.map(p=>{ const b=ORIG.prod[p.id];","CAT.prod.filter(p=>ORIG.prod[p.id]).map(p=>{ const b=ORIG.prod[p.id];");
   P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
     .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
   var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
