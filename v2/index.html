@@ -93,7 +93,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-10i';
+var APP_V='2026-12-11a';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -122,6 +122,22 @@ function rete(f,a,ms){ var ctl=('AbortController' in window)?new AbortController
     .then(function(j){ clearTimeout(tm); if(j&&j.ok) return j.r; var e=new Error(j&&j.errore||'Errore dal server'); e.server=true; throw e; },
           function(e){ clearTimeout(tm); if(e.server) throw e; var x=new Error('Connessione assente: riprova quando hai campo'); x.rete=true; throw x; }); }
 var SCADUTO=/Accesso scaduto|non più attivo|PIN|bloccat/i;
+/* ---- indicatore di attività: barra in alto + avviso, così si vede che l'app sta lavorando ---- */
+var ATT={n:0,t:null,txt:''};
+function attStile(){ if(document.getElementById('attSt')) return; var s=document.createElement('style'); s.id='attSt';
+  s.textContent='#attBar{position:fixed;left:0;right:0;top:0;height:3px;z-index:100000;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s}#attBar.on{opacity:1}#attBar i{position:absolute;top:0;bottom:0;width:40%;background:#f39a3b;border-radius:3px;animation:attV 1.1s ease-in-out infinite}@keyframes attV{0%{left:-40%}100%{left:100%}}'
+   +'#attPill{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,20px);z-index:100000;background:#1b1b1b;color:#fff;border-radius:99px;padding:10px 16px 10px 12px;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:88vw}#attPill.on{opacity:1;transform:translate(-50%,0)}#attPill b{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#f39a3b;border-radius:50%;animation:attG .8s linear infinite;flex:none}@keyframes attG{to{transform:rotate(360deg)}}';
+  (document.head||document.documentElement).appendChild(s); }
+function attEl(id,html){ var e=document.getElementById(id); if(!e&&document.body){ e=document.createElement('div'); e.id=id; e.innerHTML=html; document.body.appendChild(e); } return e; }
+function attVia(txt,quieto){ attStile(); ATT.n++; if(!quieto){ ATT.np=(ATT.np||0)+1; ATT.txt=txt||'Carico…'; } var b=attEl('attBar','<i></i>'); if(b) b.classList.add('on');
+  if(quieto) return; clearTimeout(ATT.t); ATT.t=setTimeout(function(){ if(!(ATT.np>0)) return; var p=attEl('attPill','<b></b><span></span>'); if(p){ p.querySelector('span').textContent=ATT.txt; p.classList.add('on'); } },350);
+  var p0=document.getElementById('attPill'); if(p0&&p0.classList.contains('on')) p0.querySelector('span').textContent=ATT.txt; }
+function attFine(quieto){ ATT.n=Math.max(0,ATT.n-1); if(!quieto) ATT.np=Math.max(0,(ATT.np||0)-1); var p=document.getElementById('attPill'); if(!(ATT.np>0)){ clearTimeout(ATT.t); if(p) p.classList.remove('on'); } if(ATT.n) return; var b=document.getElementById('attBar'); if(b) b.classList.remove('on'); }
+function attAvvolgi(pr,txt,quieto){ attVia(txt,quieto); return Promise.resolve(pr).then(function(r){ attFine(quieto); return r; },function(e){ attFine(quieto); throw e; }); }
+
+var ATT_TXT={rilElenco:'Carico i lavori…',rilElencoRilevatori:'Carico i lavori…',rilFoto:'Invio la foto…',rilFotoLeggi:'Carico le foto…',rilSalva:'Salvo…',rilNuovo:'Creo il sopralluogo…',rilChiudi:'Invio il rilievo…',rilPdf:'Preparo il PDF…',rilScheda:'Carico la scheda…',rilMateriali:'Carico il catalogo…',rilOrdiniMat:'Carico gli ordini…',rilOrdineMat:'Invio l’ordine…',rilLavoriMiei:'Carico i verbali…',rilLavoroInizia:'Apro il verbale…',rilLavoroFile:'Carico il file…',rilLavoroChiudi:'Invio il verbale…',rilAgenda:'Carico l’agenda…',rilAgendaSalva:'Salvo l’appuntamento…',rilLogin:'Controllo l’accesso…'};
+var ATT_QUIETI={rilVersione:1,rilPacchetto:1};
+var rete0=rete; rete=function(f,a,ms){ return attAvvolgi(rete0(f,a,ms), ATT_TXT[f]||'Carico…', !!ATT_QUIETI[f] || (typeof inCorso!=='undefined' && inCorso)); };
 
 /* letture: rete se c'è (con limite di tempo), altrimenti l'ultima copia salvata */
 var LETTURE={rilAgenda:1,rilElencoRilevatori:1,rilElenco:1,rilFotoLeggi:1,rilMateriali:1,rilOrdiniMat:1,rilLavoriMiei:1,rilScheda:1,rilPdf:1};
