@@ -96,7 +96,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-11d';
+var APP_V='2026-12-11e';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -304,7 +304,7 @@ function marca(sec){ var ok=false, rc=sec.querySelector('.rcampi');
   var la=sec.querySelector('.rlato'); if(la){ la.dataset.st='mis'; }
   var rb=sec.querySelector('.resbox'); if(rb) rb.dataset.st='prev';
   var fo=sec.querySelector('.rfoto'); if(fo) fo.dataset.st='foto';
-  var no=sec.querySelector('[data-rnote]'); if(no&&no.closest('.rf')){ var nf=no.closest('.rf'); nf.dataset.st='foto'; var rl=nf.querySelector('.rl'); if(rl) rl.textContent='📝 Note su questo prodotto'; }
+  var no=sec.querySelector('[data-rnote]'); if(no&&no.closest('.rf')){ var nf=no.closest('.rf'); nf.dataset.st='nota'; nf.classList.add('st2nota'); var rl=nf.querySelector('.rl'); if(rl) rl.textContent='📝 Note su questo prodotto'; }
   /* "Altri prodotti consigliati": sempre visibili in fondo alla scheda, subito prima di "Aggiungi un prodotto" */
   var fi=sec.querySelector('.rfiltri'), pr=sec.querySelector('.rprod');
   if(fi||pr){ var w=document.createElement('div'); w.className='st2cons'; if(fi) w.appendChild(fi); if(pr){ w.appendChild(pr); var tb=pr.querySelector(':scope > b'); if(tb&&tb.firstChild&&tb.firstChild.nodeType===3) tb.firstChild.nodeValue='Altri prodotti consigliati '; } sec.appendChild(w); filtraCons(sec,pr); }
@@ -316,6 +316,10 @@ function filtraCons(sec,pr){ if(!pr) return; var on=sec.querySelector('[data-rse
   if(ok.length) L.forEach(function(b){ if(ok.indexOf(b)<0) b.style.display='none'; }); }
 function passiDi(sec){ return PASSI.filter(function(p){ return sec.querySelector('[data-st="'+p[0]+'"]'); }); }
 function mostraPasso(sec, k){ var id=sec.id; ST2.step[id]=k; sec.querySelectorAll('[data-st]').forEach(function(e){ e.classList.toggle('st2hide', e.dataset.st!==k); });
+  /* la nota del prodotto compare sia in Caratteristiche (in fondo) sia in Foto e note (dopo le foto) */
+  var nf=sec.querySelector('.st2nota');
+  if(nf){ var dove=null; if(k==='car'){ var C=sec.querySelectorAll('.rcampi > [data-st="car"]'); dove=C.length?C[C.length-1]:null; } else if(k==='foto'){ dove=sec.querySelector('.rfoto'); }
+    if(dove){ if(dove.nextElementSibling!==nf) dove.after(nf); nf.classList.remove('st2hide'); } else nf.classList.add('st2hide'); }
   var ng=document.querySelector('[data-rnotegen]'); if(ng){ var f=ng.closest('.rf'); if(f) f.style.display=ng.value.trim()?'':'none'; }
   var P=passiDi(sec), i=P.findIndex(function(p){ return p[0]===k; });
   var bar=sec.querySelector('.st2bar'); if(bar) bar.innerHTML=P.map(function(p){ var fatto=p[0]==='mis'?!sec.querySelector('[data-st="mis"].rmiss'):p[0]==='car'?!sec.querySelector('[data-st="car"].rmiss'):p[0]==='foto'?!!sec.querySelector('.rft'):p[0]==='telo'?!!sec.querySelector('[data-st="telo"] .on, [data-st="telo"] .ttchip.on'):false;
@@ -375,6 +379,8 @@ async function avvia(){ await apriDb(); msg('Apro…');
     +"{k:'accesso', t:'multi', l:'Installazione e trasporto', o:[['libera','Installazione libera'],['trasporto','Trasporto ok'],['corda','Tiro a corda'],['piano','Tiro al piano']]}];"
     +"Object.values(FAM).forEach(f=>{ f.campi.unshift(F_AMB); f.campi.push(...F_CASA); });");
   P.js=P.js.split("campi:[F_AMB,").join("campi:[F_AMB,...F_CASA,");
+  /* tende da sole: attacco solo a parete o a soffitto */
+  P.js=P.js.replace("['soffitto','A soffitto'],['trave','Sotto trave / balcone']]}","['soffitto','A soffitto']]}");
   P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
     .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
   var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
