@@ -1,6 +1,6 @@
 /* Rilievo misure (app v2): tutta l'app resta nel telefono e si apre anche senza rete.
    I dati non passano di qui: li gestisce la pagina (coda di invio verso lo script). */
-const C='rv2-2026-12-11e';
+const C='rv2-2026-12-12a';
 const F=['./','index.html','motore.json','manifest.webmanifest','../config.js','../icona-192.png','../icona-512.png','../icona-maskable-512.png','../apple-touch-icon.png','../favicon.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('rv2-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())); });

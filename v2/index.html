@@ -96,7 +96,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-11e';
+var APP_V='2026-12-12a';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -246,8 +246,49 @@ new MutationObserver(function(){ segmento(); }).observe(document.documentElement
 function evidenzia(v){ if(v==='sop') v='ril'; document.querySelectorAll('#rv2Nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); }
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-rvvista]'); if(b) evidenzia(b.dataset.rvvista); if(e.target.closest&&e.target.closest('[data-rvapri]')) evidenzia(null); }, true);
 
+/* ---------------- lavori da eseguire e assistenze mandati dall'ufficio ---------------- */
+var INC={L:null,t:0,car:false};
+function incCtx(){ return window.RVMAT_CTX; }
+window.RV_INC_CARICA=function(forza){ var X=incCtx(); if(!X||!X.S||!X.S.token||INC.car) return; if(!forza && INC.L && Date.now()-INC.t<60000) return; INC.car=true;
+  X.call('rilIncarichi', X.S.token).then(function(L){ INC.L=L||[]; INC.t=Date.now(); try{ localStorage.setItem('rv2_inc', JSON.stringify(INC.L)); }catch(e){} }, function(){})
+    .then(function(){ INC.car=false; try{ if(window.RV_LAV && document.querySelector('#pRil .lvform')) RV_LAV.ridisegna(); }catch(e){} }); };
+try{ INC.L=JSON.parse(localStorage.getItem('rv2_inc')||'null'); }catch(e){}
+function incZona(c){ var t=String(c.cantiere||c.indirizzo||'').trim(); if(!t) return ''; var p=t.split(',').map(function(x){ return x.trim(); }).filter(Boolean); var z=p.length>1?p[p.length-1]:t;
+  z=z.replace(/\b\d{5}\b/g,'').replace(/\(\s*[A-Z]{2}\s*\)|\b[A-Z]{2}\b$/g,'').trim(); return z.slice(0,40)||t.slice(0,40); }
+function incProd(L){ var R=[[/zip/i,'Tende zip'],[/pergotend/i,'Pergotende'],[/bioclim/i,'Pergole bioclimatiche'],[/vetrat/i,'Vetrate panoramiche'],[/tend/i,'Tende da sole'],[/infiss|finestr|schuco|scorrevol|porta|pvc|alluminio/i,'Infissi'],[/zanzar/i,'Zanzariere'],[/spc|pavim/i,'Pavimenti SPC']], o=[];
+  (L||[]).forEach(function(p){ var t=p.titolo+' '+(p.sotto||''), r=R.find(function(x){ return x[0].test(t); }), v=r?r[1]:'Altro'; if(o.indexOf(v)<0) o.push(v); }); return o; }
+function incPrep(x){ var c=x.cliente||{}, pr=(x.prodotti||[]).map(function(p){ return (p.qty>1?p.qty+'× ':'')+p.titolo+(p.sotto?' ('+p.sotto+')':''); });
+  return {incarico:x.id, tipo:'mol', nome:c.nome||'', cognome:'', zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
+    intervento:[x.tipo==='assistenza'?'Riparazione / assistenza':'Nuova installazione'],
+    note:[x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n')}; }
+window.RV_INC_APRI=function(id){ var x=(INC.L||[]).find(function(y){ return y.id===id; }); if(!x||!window.RV_LAV) return; RV_LAV.set(incPrep(x)); window.scrollTo(0,0); };
+function escI(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function dIt2(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}); }catch(e){ return d; } }
+window.RV_INC_HTML=function(F){ RV_INC_CARICA(false); var L=INC.L||[];
+  if(F.incarico){ var x=L.find(function(y){ return y.id===F.incarico; })||{}, c=x.cliente||{};
+    return '<div class="incsel"><div class="inct">'+(x.tipo==='assistenza'?'🔧 Assistenza':'🛠 Lavoro da eseguire')+(x.prevNum?' · '+escI(x.prevNum):'')+'</div><b>'+escI(c.nome||F.nome)+'</b>'
+      +'<small>'+escI([c.cantiere||c.indirizzo, c.tel?'📞 '+c.tel:''].filter(Boolean).join(' · '))+'</small>'
+      +(x.problema?'<p class="incp">⚠ '+escI(x.problema)+'</p>':'')
+      +((x.prodotti||[]).length?'<ul class="incpr">'+x.prodotti.map(function(p){ return '<li>'+(p.qty>1?'<b>'+p.qty+'×</b> ':'')+escI(p.titolo)+(p.sotto?' <small>'+escI(p.sotto)+'</small>':'')+'</li>'; }).join('')+'</ul>':'')
+      +(x.note?'<p class="incn">📝 '+escI(x.note)+'</p>':'')
+      +'<p class="hint">Dati già compilati dall’ufficio: aggiungi le foto, i verbali e premi “Salva ed esci”.</p><button type="button" class="linkbtn" data-incvia>✕ Non è questo lavoro</button></div>'; }
+  if(!L.length) return '';
+  return '<div class="incbox"><h4>📋 Da eseguire <span>'+L.length+'</span></h4>'+L.map(function(x){ var c=x.cliente||{};
+    return '<button type="button" class="inci" data-incapri="'+escI(x.id)+'"><span class="incic">'+(x.tipo==='assistenza'?'🔧':'🛠')+'</span><span class="inctx"><b>'+escI(c.nome||'Cliente')+'</b><small>'
+      +escI([x.data?dIt2(x.data)+(x.ora?' '+x.ora:''):'data da fissare', c.cantiere||c.indirizzo, x.tipo==='assistenza'?(x.problema||'').slice(0,60):((x.prodotti||[]).length+' prodotti')].filter(Boolean).join(' · '))+'</small></span><em>Compila ›</em></button>'; }).join('')
+    +'<p class="hint">Tocca un lavoro: il verbale si apre già compilato.</p></div>'; };
+document.addEventListener('click', function(e){ var a=e.target.closest&&e.target.closest('[data-incapri],[data-incvia]'); if(!a) return;
+  if(a.dataset.incvia!==undefined){ var F=window.RV_LAV&&RV_LAV.F(); if(F&&confirm('Svuotare la scheda e tornare all’elenco?')) RV_LAV.set({}); return; }
+  var id=a.dataset.incapri, inLav=!!document.querySelector('#pRil .lvform');
+  if(inLav){ RV_INC_APRI(id); return; }
+  var b=document.querySelector('#rv2Nav [data-v="lav"]'); if(b) b.click(); setTimeout(function(){ RV_INC_APRI(id); },400); }, true);
+(function(){ var c=document.createElement('style'); c.textContent='.incbox{background:#fff8ee;border:1.5px solid #f3c98b;border-radius:16px;padding:12px;margin:0 0 16px}.incbox h4{margin:0 0 8px;font-size:16px}.incbox h4 span{background:#f39a3b;color:#fff;border-radius:99px;padding:1px 9px;font-size:13px;margin-left:4px}'
+  +'.inci{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #eadfcd;border-radius:12px;padding:10px;margin:0 0 8px;font:inherit;color:inherit}.incic{font-size:24px}.inctx{flex:1;display:flex;flex-direction:column}.inctx small{color:#666;font-size:12.5px;margin-top:2px}.inci em{font-style:normal;color:#b25d00;font-weight:700;font-size:13px}'
+  +'.incsel{background:#fff8ee;border:1.5px solid #f39a3b;border-radius:16px;padding:12px 14px;margin:0 0 16px;display:flex;flex-direction:column;gap:4px}.inct{font-weight:700;color:#b25d00;font-size:13px}.incsel small{color:#555}.incpr{margin:6px 0 0;padding-left:18px;font-size:14px}.incpr small{color:#777}.incp{margin:6px 0 0;color:#9a2c00;font-weight:600}.incn{margin:6px 0 0;font-size:14px}';
+  document.head.appendChild(c); })();
+
 /* ---------------- pagina iniziale: le 6 icone ---------------- */
-var HOME_SUB={da:'Lavori da fare',ril:'Rilievi e sopralluoghi',nuovo:'Primo sopralluogo',lav:'Lavori eseguiti',cal:'Appuntamenti',mat:'Ordina materiali'};
+var HOME_SUB={da:'Lavori da fare',ril:'Rilievi e sopralluoghi',nuovo:'Primo sopralluogo',lav:'Da eseguire e verbali',cal:'Appuntamenti',mat:'Ordina materiali'};
 var inHome=false, giaHome=false;
 function num(sel){ var b=document.querySelector(sel+' b'); var n=b?parseInt(b.textContent,10):NaN; return isNaN(n)?0:n; }
 function homeRender(){ var h=document.getElementById('rv2Home'); if(!h){ h=document.createElement('div'); h.id='rv2Home'; document.body.appendChild(h);
@@ -381,6 +422,15 @@ async function avvia(){ await apriDb(); msg('Apro…');
   P.js=P.js.split("campi:[F_AMB,").join("campi:[F_AMB,...F_CASA,");
   /* tende da sole: attacco solo a parete o a soffitto */
   P.js=P.js.replace("['soffitto','A soffitto'],['trave','Sotto trave / balcone']]}","['soffitto','A soffitto']]}");
+  /* lavori e assistenze mandati dall'ufficio: verbale già compilato e voci in agenda */
+  [["let F=nuovo(), tab='nuova', miei=null, invio=null;","let F=nuovo(), tab='nuova', miei=null, invio=null; window.RV_LAV={set:function(x){ F=Object.assign(nuovo(),x); tab='nuova'; ridisegna(); }, F:function(){ return F; }, ridisegna:function(){ ridisegna(); }};"],
+   ["if(!F.nome.trim()||!F.cognome.trim()){","if(!F.nome.trim()||(!F.cognome.trim()&&!F.incarico)){"],
+   ["ambiente:F.ambiente,note:F.note};","ambiente:F.ambiente,note:F.note,incarico:F.incarico||''};"],
+   ['${T}\n    <div class="lvform">','${T}${window.RV_INC_HTML?window.RV_INC_HTML(F):\'\'}\n    <div class="lvform">'],
+   ["F=nuovo(); invio=null; miei=null; tab='miei';","F=nuovo(); invio=null; miei=null; tab='miei'; try{ window.RV_INC_CARICA&&window.RV_INC_CARICA(true); }catch(_){}"],
+   ["forEach(e=>V.push({k:'app', id:e.id, data:e.data, ora:e.ora||'', fine:e.fine||'', ic:'📌', tit:e.titolo,","forEach(e=>V.push({k:e.sola?'inc':'app', inc:e.incarico, id:e.id, data:e.data, ora:e.ora||'', fine:e.fine||'', ic:e.sola?'':'📌', tit:e.titolo,"],
+   ["  if(v.k==='app') return `<button type=\"button\" class=\"agi app\" data-agapp=","  if(v.k==='inc') return `<button type=\"button\" class=\"agi app\" data-incapri=\"${esc(v.inc)}\">${t}</button>`;\n  if(v.k==='app') return `<button type=\"button\" class=\"agi app\" data-agapp="]
+  ].forEach(function(r){ if(P.js.indexOf(r[0])>=0) P.js=P.js.replace(r[0],r[1]); });
   P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
     .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
   var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
