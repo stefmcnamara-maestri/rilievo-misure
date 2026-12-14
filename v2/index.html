@@ -98,7 +98,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-14e';
+var APP_V='2026-12-14f';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -571,6 +571,13 @@ async function avvia(){ await apriDb(); msg('Apro…');
    ["F=nuovo(); invio=null; miei=null; tab='miei';","F=nuovo(); invio=null; miei=null; tab='miei'; try{ window.RV_INC_CARICA&&window.RV_INC_CARICA(true); }catch(_){}"],
    ["forEach(e=>V.push({k:'app', id:e.id, data:e.data, ora:e.ora||'', fine:e.fine||'', ic:'📌', tit:e.titolo,","forEach(e=>V.push({k:e.sola?'inc':'app', inc:e.incarico, id:e.id, data:e.data, ora:e.ora||'', fine:e.fine||'', ic:e.sola?'':'📌', tit:e.titolo,"],
    ["  if(v.k==='app') return `<button type=\"button\" class=\"agi app\" data-agapp=","  if(v.k==='inc') return `<button type=\"button\" class=\"agi app\" data-incapri=\"${esc(v.inc)}\">${t}</button>`;\n  if(v.k==='app') return `<button type=\"button\" class=\"agi app\" data-agapp="]
+  ].forEach(function(r){ if(P.js.indexOf(r[0])>=0) P.js=P.js.replace(r[0],r[1]); });
+  /* verbali: committente del conto terzi e nuove cartelle (14/12/2026) */
+  [["function nuovo(){ return {nome:'',cognome:'',zona:'',tipo:'mol',","function nuovo(){ return {committente:'',nome:'',cognome:'',zona:'',tipo:'mol',"],
+   ["note:F.note,incarico:F.incarico||''};","note:F.note,incarico:F.incarico||'',committente:F.tipo==='terzi'?String(F.committente||'').trim():''};"],
+   ["if(!F.zona.trim()){ toast('Scrivi la zona',true); return; }","if(!F.zona.trim()){ toast('Scrivi la zona',true); return; }\n  if(F.tipo==='terzi' && !F.incarico && !String(F.committente||'').trim()){ toast('Scrivi il committente del conto terzi',true); return; }"],
+   ["data-lvtipo=\"terzi\">Montaggio conto terzi<\/button><\/div>","data-lvtipo=\"terzi\">Montaggio conto terzi<\/button><\/div>\n    ${F.tipo==='terzi'&&!F.incarico?`${!window.RV_COMM?(window.RV_COMM=[],X().call('rilCommittenti',X().S.token).then(l=>{ window.RV_COMM=l||[]; ridisegna(); }).catch(()=>{}),''):''}<label class=\"rf\"><span class=\"rl\">Committente * <small>(l’azienda che ci ha dato il lavoro)<\/small><\/span><input data-lvin=\"committente\" list=\"lvComm\" value=\"${esc(F.committente||'')}\" autocomplete=\"off\" placeholder=\"es. NEW TIME\"><datalist id=\"lvComm\">${(window.RV_COMM||[]).map(c=>`<option value=\"${esc(c)}\">`).join('')}<\/datalist><\/label>`:''}"],
+   ["'Il cliente viene cercato nell’archivio: foto e verbali finiscono anche nella sua cartella.':'Per il conto terzi si crea solo la cartella del lavoro.'","'Il cliente viene cercato nell’archivio: foto e verbali finiscono nella sua cartella (Installazione o Assistenza).':'Foto e verbali vanno in PLANETARIO › CONTO TERZI › committente › cliente (Installazione o Assistenza).'"]
   ].forEach(function(r){ if(P.js.indexOf(r[0])>=0) P.js=P.js.replace(r[0],r[1]); });
   P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
     .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
