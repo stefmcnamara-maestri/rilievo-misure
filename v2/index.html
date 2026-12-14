@@ -96,7 +96,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-14a';
+var APP_V='2026-12-14b';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -366,9 +366,9 @@ function incZona(c){ var t=String(c.cantiere||c.indirizzo||'').trim(); if(!t) re
 function incProd(L){ var R=[[/zip/i,'Tende zip'],[/pergotend/i,'Pergotende'],[/bioclim/i,'Pergole bioclimatiche'],[/vetrat/i,'Vetrate panoramiche'],[/tend/i,'Tende da sole'],[/infiss|finestr|schuco|scorrevol|porta|pvc|alluminio/i,'Infissi'],[/zanzar/i,'Zanzariere'],[/spc|pavim/i,'Pavimenti SPC']], o=[];
   (L||[]).forEach(function(p){ var t=p.titolo+' '+(p.sotto||''), r=R.find(function(x){ return x[0].test(t); }), v=r?r[1]:'Altro'; if(o.indexOf(v)<0) o.push(v); }); return o; }
 function incPrep(x){ var c=x.cliente||{}, pr=(x.prodotti||[]).map(function(p){ return (p.qty>1?p.qty+'× ':'')+p.titolo+(p.sotto?' ('+p.sotto+')':''); });
-  return {incarico:x.id, tipo:'mol', nome:c.nome||'', cognome:'', zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
+  return {incarico:x.id, tipo:x.terzi?'terzi':'mol', nome:c.nome||'', cognome:'', zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
     intervento:[x.tipo==='assistenza'?'Riparazione / assistenza':'Nuova installazione'],
-    note:[x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n')}; }
+    note:[x.terzi?'Conto terzi per '+(x.terzi.nome||'')+(x.terzi.referente?' (rif. '+x.terzi.referente+')':''):'', x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n')}; }
 window.RV_INC_APRI=function(id){ var x=(INC.L||[]).find(function(y){ return y.id===id; }); if(!x||!window.RV_LAV) return; RV_LAV.set(incPrep(x)); window.scrollTo(0,0); };
 function escI(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function dIt2(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}); }catch(e){ return d; } }
