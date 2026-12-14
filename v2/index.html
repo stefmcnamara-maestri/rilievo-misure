@@ -96,7 +96,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-13a';
+var APP_V='2026-12-14a';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -528,6 +528,8 @@ async function avvia(){ await apriDb(); msg('Apro…');
     +"{k:'accesso', t:'multi', l:'Installazione e trasporto', o:[['libera','Installazione libera'],['trasporto','Trasporto ok'],['corda','Tiro a corda'],['piano','Tiro al piano']]}];"
     +"Object.values(FAM).forEach(f=>{ f.campi.unshift(F_AMB); f.campi.push(...F_CASA); });");
   P.js=P.js.split("campi:[F_AMB,").join("campi:[F_AMB,...F_CASA,");
+  /* foto dei prodotti: oltre a scattare si possono scegliere dalla galleria del telefono (14/12/2026) */
+  P.js=P.js.split("<label class=\"btn small\">📷 Scatta / aggiungi<input type=\"file\" accept=\"image/*\" capture=\"environment\" multiple data-rfoto=\"${it.id}\" hidden></label>").join("<label class=\"btn small\">📷 Scatta<input type=\"file\" accept=\"image/*\" capture=\"environment\" data-rfoto=\"${it.id}\" hidden></label><label class=\"btn small\">🖼 Dalla galleria<input type=\"file\" accept=\"image/*\" multiple data-rfoto=\"${it.id}\" hidden></label>");
   /* tende da sole: attacco solo a parete o a soffitto */
   P.js=P.js.replace("['soffitto','A soffitto'],['trave','Sotto trave / balcone']]}","['soffitto','A soffitto']]}");
   /* lavori e assistenze mandati dall'ufficio: verbale già compilato e voci in agenda */
