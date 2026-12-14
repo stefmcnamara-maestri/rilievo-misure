@@ -37,6 +37,8 @@ body.rv2 .rvmod .row .btn{min-height:50px;border-radius:14px;font-weight:700;fon
 /* Eseguiti: rilievi / sopralluoghi */
 #rv2Seg{display:flex;background:#eee;border-radius:12px;padding:3px;margin:4px 0 12px}#rv2Seg button{flex:1;border:0;background:none;border-radius:9px;padding:10px;font:600 14px system-ui,-apple-system,sans-serif;color:#555}#rv2Seg button.on{background:#fff;color:#1b1b1b;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 body.rv2 .mtbar{bottom:calc(74px + env(safe-area-inset-bottom))!important;z-index:9996}
+/* barra «Chiudi e invia»: resta sopra la barra di navigazione, altrimenti il tocco finisce sulla barra (14/12/2026) */
+body.rv2 .rgo{bottom:calc(78px + env(safe-area-inset-bottom))!important}
 body.rv2 .btn,body.rv2 .rchip,body.rv2 .rfb,body.rv2 .rpi{min-height:44px}
 body.rv2 input,body.rv2 select,body.rv2 textarea{font-size:16px!important}
 body.rv2 .rli{padding:14px!important;border-radius:14px!important}
@@ -96,7 +98,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-14c';
+var APP_V='2026-12-14d';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
