@@ -98,7 +98,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-14f';
+var APP_V='2026-12-21a';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -363,21 +363,28 @@ var RACCOLTA=(function(){
     document.body.appendChild(o); document.documentElement.classList.add('rc-aperto'); }
   return {apri:apri, chiudi:chiudi};
 })();
-var VOCI=[['da','📋','Assegnati'],['ril','✅','Eseguiti'],['nuovo','＋','Nuovo'],['lav','🛠','Verbali'],['cal','📅','Agenda'],['mat','🛒','Materiali'],['fur','🚐','Furgone']];
+var VOCI=[['nuovo','＋','Nuovo'],['sopr','📋','Sopralluogo'],['lav','🛠','Verbali'],['cal','📅','Agenda'],['mat','🛒','Materiali'],['fur','🚐','Furgone']];
 function barra(){ var n=document.createElement('nav'); n.id='rv2Nav'; n.setAttribute('aria-label','Sezioni');
   n.innerHTML=VOCI.map(function(v){ return '<button type="button" data-v="'+v[0]+'" class="'+(v[0]==='nuovo'?'nuovo':'')+'"><span>'+v[1]+'</span>'+v[2]+'</button>'; }).join('');
   document.body.appendChild(n);
   n.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return; var v=b.dataset.v;
     try{ if(window.RIL && RIL.cur){ try{ RIL.salva(RIL.cur); }catch(x){} RIL.cur=null; } if(window.RIL_HOOK) RIL_HOOK.render(); }catch(x){}
-    setTimeout(function(){ var t=v==='nuovo'?document.querySelector('[data-rvnuovo]'):document.querySelector('[data-rvvista="'+v+'"]'); if(t) t.click(); evidenzia(v==='nuovo'?null:v); window.scrollTo(0,0); },30); });
+    setTimeout(function(){ var t=v==='nuovo'?document.querySelector('[data-rvnuovo]'):document.querySelector('[data-rvvista="'+(v==='sopr'?'da':v)+'"]'); if(t) t.click(); evidenzia(v==='nuovo'?null:v); window.scrollTo(0,0); },30); });
   var s=document.createElement('div'); s.id='rv2Stato'; document.body.appendChild(s); s.addEventListener('click', mostraCoda); stato(); }
 var vistaEs='ril';
 function segmento(){ var p=document.getElementById('pRil'); if(!p) return; var h=[].slice.call(p.querySelectorAll('h3')).find(function(x){ return /Rilievi eseguiti|Sopralluoghi eseguiti/.test(x.textContent); });
   if(!h || document.getElementById('rv2Seg')) return; vistaEs=/Sopralluoghi/.test(h.textContent)?'sop':'ril';
   var d=document.createElement('div'); d.id='rv2Seg'; d.innerHTML='<button type="button" data-s="ril" class="'+(vistaEs==='ril'?'on':'')+'">📏 Rilievi</button><button type="button" data-s="sop" class="'+(vistaEs==='sop'?'on':'')+'">🧭 Sopralluoghi</button>';
   h.parentNode.insertBefore(d,h); d.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var t=document.querySelector('[data-rvvista="'+b.dataset.s+'"]'); if(t) t.click(); evidenzia('ril'); }); }
-new MutationObserver(function(){ segmento(); }).observe(document.documentElement,{childList:true,subtree:true});
-function evidenzia(v){ if(v==='sop') v='ril'; document.querySelectorAll('#rv2Nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); }
+/* «Sopralluogo»: assegnati ed eseguiti nella stessa sezione, con il selettore in alto (21/12/2026) */
+function segSop(){ var p=document.getElementById('pRil'); if(!p) return; var h=[].slice.call(p.querySelectorAll('h3')).find(function(x){ return /assegnat|Rilievi eseguiti|Sopralluoghi eseguiti/i.test(x.textContent); });
+  if(!h || document.getElementById('rv2Sop')) return; var es=!/assegnat/i.test(h.textContent), nDa=num('[data-rvvista="da"]'), nEs=num('[data-rvvista="ril"]')+num('[data-rvvista="sop"]');
+  var d=document.createElement('div'); d.id='rv2Sop'; d.innerHTML='<button type="button" data-s="da" class="'+(es?'':'on')+'">📋 Assegnati'+(nDa?' <i>'+nDa+'</i>':'')+'</button><button type="button" data-s="es" class="'+(es?'on':'')+'">✅ Eseguiti'+(nEs?' <i>'+nEs+'</i>':'')+'</button>';
+  var prima=document.getElementById('rv2Seg')||h; prima.parentNode.insertBefore(d,prima);
+  d.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var t=document.querySelector('[data-rvvista="'+(b.dataset.s==='da'?'da':vistaEs)+'"]'); if(t) t.click(); evidenzia('sopr'); window.scrollTo(0,0); }); }
+new MutationObserver(function(){ segmento(); segSop(); }).observe(document.documentElement,{childList:true,subtree:true});
+(function(){ var c=document.createElement('style'); c.textContent='#rv2Sop{display:flex;gap:6px;background:#1b1b1b;border-radius:14px;padding:4px;margin:0 0 12px}#rv2Sop button{flex:1;border:0;background:none;border-radius:11px;padding:11px 8px;font:700 15px system-ui,-apple-system,sans-serif;color:#bdbdbd}#rv2Sop button.on{background:#f39a3b;color:#1b1b1b}#rv2Sop i{font-style:normal;display:inline-block;min-width:20px;padding:1px 6px;margin-left:4px;border-radius:10px;background:rgba(255,255,255,.18);font-size:12px}#rv2Sop button.on i{background:rgba(0,0,0,.15)}'; document.head.appendChild(c); })();
+function evidenzia(v){ if(v==='sop'||v==='ril'||v==='da') v='sopr'; document.querySelectorAll('#rv2Nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); }
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-rvvista]'); if(b) evidenzia(b.dataset.rvvista); if(e.target.closest&&e.target.closest('[data-rvapri]')) evidenzia(null); }, true);
 
 /* ---------------- lavori da eseguire e assistenze mandati dall'ufficio ---------------- */
@@ -422,13 +429,13 @@ document.addEventListener('click', function(e){ var a=e.target.closest&&e.target
   document.head.appendChild(c); })();
 
 /* ---------------- pagina iniziale: le 6 icone ---------------- */
-var HOME_SUB={da:'Lavori da fare',ril:'Rilievi e sopralluoghi',nuovo:'Primo sopralluogo',lav:'Da eseguire e verbali',cal:'Appuntamenti',mat:'Ordina materiali',fur:'Km e interventi',rac:'Calendario rifiuti'};
+var HOME_SUB={sopr:'Assegnati ed eseguiti',da:'Lavori da fare',ril:'Rilievi e sopralluoghi',nuovo:'Primo sopralluogo',lav:'Da eseguire e verbali',cal:'Appuntamenti',mat:'Ordina materiali',fur:'Km e interventi',rac:'Calendario rifiuti'};
 var inHome=false, giaHome=false;
 function num(sel){ var b=document.querySelector(sel+' b'); var n=b?parseInt(b.textContent,10):NaN; return isNaN(n)?0:n; }
 function homeRender(){ var h=document.getElementById('rv2Home'); if(!h){ h=document.createElement('div'); h.id='rv2Home'; document.body.appendChild(h);
     h.addEventListener('click', function(e){ var t=e.target.closest('[data-hv]'); if(t){ vai(t.dataset.hv); return; } if(e.target.closest('[data-hagg]')){ var a=document.querySelector('[data-rvagg]'); if(a) a.click(); setTimeout(homeRender,1500); } }); }
   var s=sess()||{}, logo=document.querySelector('.sitehead img.logo'), nDa=num('[data-rvvista="da"]'), nEs=num('[data-rvvista="ril"]')+num('[data-rvvista="sop"]');
-  var cnt={da:nDa, ril:0, nuovo:0, lav:0, cal:0, mat:0, fur:0}, sub=Object.assign({},HOME_SUB); if(nDa) sub.da=nDa+(nDa===1?' lavoro da fare':' lavori da fare'); else sub.da='Niente da fare'; if(nEs) sub.ril=nEs+(nEs===1?' chiuso':' chiusi');
+  var cnt={sopr:nDa, nuovo:0, lav:0, cal:0, mat:0, fur:0}, sub=Object.assign({},HOME_SUB); sub.sopr=(nDa?nDa+' da fare':'Niente da fare')+(nEs?' · '+nEs+(nEs===1?' eseguito':' eseguiti'):'');
   var ora=new Date().getHours(), sal=ora<13?'Buongiorno':ora<18?'Buon pomeriggio':'Buonasera';
   h.innerHTML='<div class="hh">'+(window.MOLAndroid?'<a href="../../gestionale/app.html" class="molBack" aria-label="Torna a MOL">‹ MOL</a>':'')+(logo?'<img src="'+logo.src+'" alt="Maestri Ombra Luce">':'')+'<b>RILIEVO MISURE</b></div>'
     +'<div class="ciao"><span>'+sal+(s.nome?' <b>'+String(s.nome).replace(/</g,'&lt;').split(' ')[0]+'</b>':'')+'<small>Cosa vuoi fare?</small></span><button type="button" data-hagg aria-label="Aggiorna">↻</button></div>'
