@@ -98,7 +98,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-21a';
+var APP_V='2026-12-21b';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -392,7 +392,7 @@ var INC={L:null,t:0,car:false};
 function incCtx(){ return window.RVMAT_CTX; }
 window.RV_INC_CARICA=function(forza){ var X=incCtx(); if(!X||!X.S||!X.S.token||INC.car) return; if(!forza && INC.L && Date.now()-INC.t<60000) return; INC.car=true;
   X.call('rilIncarichi', X.S.token).then(function(L){ INC.L=L||[]; INC.t=Date.now(); try{ localStorage.setItem('rv2_inc', JSON.stringify(INC.L)); }catch(e){} }, function(){})
-    .then(function(){ INC.car=false; try{ if(window.RV_LAV && document.querySelector('#pRil .lvform')) RV_LAV.ridisegna(); }catch(e){} }); };
+    .then(function(){ INC.car=false; try{ if(window.RV_LAV && document.querySelector('#pRil .lvform')) RV_LAV.ridisegna(); }catch(e){} try{ window.dispatchEvent(new Event('rv-inc')); }catch(e){} }); };
 try{ INC.L=JSON.parse(localStorage.getItem('rv2_inc')||'null'); }catch(e){}
 function incZona(c){ var t=String(c.cantiere||c.indirizzo||'').trim(); if(!t) return ''; var p=t.split(',').map(function(x){ return x.trim(); }).filter(Boolean); var z=p.length>1?p[p.length-1]:t;
   z=z.replace(/\b\d{5}\b/g,'').replace(/\(\s*[A-Z]{2}\s*\)|\b[A-Z]{2}\b$/g,'').trim(); return z.slice(0,40)||t.slice(0,40); }
