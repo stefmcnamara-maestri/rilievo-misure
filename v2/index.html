@@ -98,7 +98,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-21c';
+var APP_V='2026-12-21d';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -536,7 +536,7 @@ document.addEventListener('input', function(e){ var sec=e.target.closest&&e.targ
 /* ---------------- motore: quello incluso nell'app, o uno più nuovo già scaricato ---------------- */
 async function motore(){ var ultimo=localStorage.getItem('rv2_ver_server')||'', m=await mGet('motore');
   if(m && m.v && m.v===ultimo && m.v!==MOTORE_V) return m.t;
-  var r=await fetch('motore.json',{cache:'force-cache'}); if(!r.ok) throw new Error('Motore non trovato ('+r.status+')'); return r.text(); }
+  var r=await fetch('motore.json?v='+APP_V,{cache:'force-cache'}); if(!r.ok) throw new Error('Motore non trovato ('+r.status+')'); return r.text(); }
 /* controllo in sottofondo: se in ufficio il motore è cambiato, lo scarico per la prossima apertura */
 async function controllaVersione(){ try{ var v=await rete('rilVersione',[],15000); localStorage.setItem('rv2_ver_server',v); if(v===MOTORE_V) return; var m=await mGet('motore'); if(m&&m.v===v) return;
   var x=await rete('rilPacchetto',[0],60000), s=x.pezzo; for(var i=1;i<x.tot;i++){ var y=await rete('rilPacchetto',[i],60000); s+=y.pezzo; }
@@ -578,6 +578,12 @@ async function avvia(){ await apriDb(); msg('Apro…');
    ["F=nuovo(); invio=null; miei=null; tab='miei';","F=nuovo(); invio=null; miei=null; tab='miei'; try{ window.RV_INC_CARICA&&window.RV_INC_CARICA(true); }catch(_){}"],
    ["forEach(e=>V.push({k:'app', id:e.id, data:e.data, ora:e.ora||'', fine:e.fine||'', ic:'📌', tit:e.titolo,","forEach(e=>V.push({k:e.sola?'inc':'app', inc:e.incarico, id:e.id, data:e.data, ora:e.ora||'', fine:e.fine||'', ic:e.sola?'':'📌', tit:e.titolo,"],
    ["  if(v.k==='app') return `<button type=\"button\" class=\"agi app\" data-agapp=","  if(v.k==='inc') return `<button type=\"button\" class=\"agi app\" data-incapri=\"${esc(v.inc)}\">${t}</button>`;\n  if(v.k==='app') return `<button type=\"button\" class=\"agi app\" data-agapp="]
+  ].forEach(function(r){ if(P.js.indexOf(r[0])>=0) P.js=P.js.replace(r[0],r[1]); });
+  /* agenda: lavori dall'ufficio con ora e squadra (21/12/2026) */
+  [["tit:e.titolo, sub:[e.luogo,e.note].filter(Boolean).join(' · '), fatto:false}));\n  return V; }","tit:e.titolo, sub:[e.luogo,e.note].filter(Boolean).join(' · '), fatto:false}));\n  /* lavori mandati dall'ufficio (DATI/incarichi.json): se l'agenda dell'ufficio non li ha ancora, li aggiungo; e completo ora e squadra (21/12/2026) */\n  { const IL=ls.get('rv2_inc')||[], giaEV=new Set((EV||[]).filter(e=>e&&!e.del&&e.incarico).map(e=>e.incarico));\n    IL.filter(x=>x&&!x.del&&x.stato!=='chiuso'&&x.stato!=='annullato'&&!giaEV.has(x.id)).forEach(x=>{ const c=x.cliente||{}, as=x.tipo==='assistenza', G=(Array.isArray(x.giorni)&&x.giorni.length?x.giorni:[x.data]).filter(Boolean);\n      G.forEach((g,i)=>V.push({k:'inc', id:x.id+'_'+i, inc:x.id, data:String(g).slice(0,10), ora:x.ora||'', ic:'', tit:(as?'🔧 Assistenza: ':'🛠 Lavoro: ')+(c.nome||'Cliente')+(x.terzi&&x.terzi.nome?' · conto terzi '+x.terzi.nome:'')+(G.length>1?' (giorno '+(i+1)+' di '+G.length+')':''), sub:'', fatto:x.stato==='eseguito'||x.stato==='completato'})); });\n    V.forEach(v=>{ if(v.k!=='inc'||!v.inc) return; const x=IL.find(y=>y&&y.id===v.inc); if(!x) return; if(!v.ora&&x.ora) v.ora=x.ora; const c=x.cliente||{}, chi=(x.rilevatori||[]).map(r=>r.nome).filter(Boolean).join(', ')||((x.rilevatore||{}).nome||'');\n      if(!v.sub) v.sub=[c.cantiere||c.indirizzo, c.tel?'Tel. '+c.tel:''].filter(Boolean).join(' · '); if(chi&&String(v.sub).indexOf('👷')<0) v.sub=[v.sub,'👷 '+chi].filter(Boolean).join(' · '); }); }\n  return V; }"],
+   ["  try{ VB=await X().call('rilLavoriMiei', X().S.token); ls.set(VK,VB); }catch(e){}","  try{ VB=await X().call('rilLavoriMiei', X().S.token); ls.set(VK,VB); }catch(e){}\n  try{ if(window.RV_INC_CARICA) RV_INC_CARICA(true); }catch(e){}"],
+   ["let EV=ls.get(AK)||[], VB=ls.get(VK)||[], vista='prossimi', carico=false, ultimo=0;","let EV=ls.get(AK)||[], VB=ls.get(VK)||[], vista='prossimi', carico=false, ultimo=0;\nwindow.addEventListener('rv-inc', ()=>{ if(document.querySelector('#pRil .aghead')){ const y=window.scrollY; X().home(); window.scrollTo(0,y); } });"],
+   ["📏 rilievo · 🧭 sopralluogo · 🛠 verbale · 📌 tuo appuntamento (lo vede anche l’ufficio)","📏 rilievo · 🧭 sopralluogo · 🛠 lavoro da fare o verbale · 🔧 assistenza · 📌 tuo appuntamento (lo vede anche l’ufficio)"]
   ].forEach(function(r){ if(P.js.indexOf(r[0])>=0) P.js=P.js.replace(r[0],r[1]); });
   /* verbali: committente del conto terzi e nuove cartelle (14/12/2026) */
   [["function nuovo(){ return {nome:'',cognome:'',zona:'',tipo:'mol',","function nuovo(){ return {committente:'',nome:'',cognome:'',zona:'',tipo:'mol',"],
