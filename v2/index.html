@@ -98,7 +98,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-21d';
+var APP_V='2026-12-22a';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -184,7 +184,7 @@ async function chiama(f,a){
     try{ var x=await rete(f,a,f==='rilScheda'||f==='rilPdf'?30000:12000); cSet(k,x); if(f==='rilElenco') online(true); return sovrapponi(f,a,x); }
     catch(e){ if(e.server) throw e; var c=await cGet(k); if(c!=null){ online(false); return sovrapponi(f,a,c); } throw e; } }
   /* il resto (login, ordini materiali, lavori eseguiti) passa diretto dallo script */
-  return rete(f,a,30000); }
+  return rete(f,a,f==='rilLavoroFile'?240000:/^rilLavoro(Inizia|Chiudi|Elimina)$/.test(f)?180000:30000); }
 
 /* stesse chiamate che il motore fa alla pagina Google (google.script.run) */
 var corsa=function(){ var ok=null, ko=null, h={ withSuccessHandler:function(fn){ ok=fn; return p; }, withFailureHandler:function(fn){ ko=fn; return p; }, withUserObject:function(){ return p; } };
@@ -401,7 +401,8 @@ function incProd(L){ var R=[[/zip/i,'Tende zip'],[/pergotend/i,'Pergotende'],[/b
 function incPrep(x){ var c=x.cliente||{}, pr=(x.prodotti||[]).map(function(p){ return (p.qty>1?p.qty+'× ':'')+p.titolo+(p.sotto?' ('+p.sotto+')':''); });
   return {incarico:x.id, tipo:x.terzi?'terzi':'mol', nome:c.nome||'', cognome:'', zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
     intervento:[x.tipo==='assistenza'?'Riparazione / assistenza':'Nuova installazione'],
-    note:[x.terzi?'Conto terzi per '+(x.terzi.nome||'')+(x.terzi.referente?' (rif. '+x.terzi.referente+')':''):'', x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n')}; }
+    note:[x.terzi?'Conto terzi per '+(x.terzi.nome||'')+(x.terzi.referente?' (rif. '+x.terzi.referente+')':''):'', x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n'),
+    prodTesto:pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):''}; }
 window.RV_INC_APRI=function(id){ var x=(INC.L||[]).find(function(y){ return y.id===id; }); if(!x||!window.RV_LAV) return; RV_LAV.set(incPrep(x)); window.scrollTo(0,0); };
 function escI(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function dIt2(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}); }catch(e){ return d; } }
@@ -410,9 +411,9 @@ window.RV_INC_HTML=function(F){ RV_INC_CARICA(false); var L=INC.L||[];
     return '<div class="incsel"><div class="inct">'+(x.tipo==='assistenza'?'🔧 Assistenza':'🛠 Lavoro da eseguire')+(x.prevNum?' · '+escI(x.prevNum):'')+'</div><b>'+escI(c.nome||F.nome)+'</b>'
       +'<small>'+escI([c.cantiere||c.indirizzo, c.tel?'📞 '+c.tel:''].filter(Boolean).join(' · '))+'</small>'
       +(x.problema?'<p class="incp">⚠ '+escI(x.problema)+'</p>':'')
-      +((x.prodotti||[]).length?'<ul class="incpr">'+x.prodotti.map(function(p){ return '<li>'+(p.qty>1?'<b>'+p.qty+'×</b> ':'')+escI(p.titolo)+(p.sotto?' <small>'+escI(p.sotto)+'</small>':'')+'</li>'; }).join('')+'</ul>':'')
+      +((x.prodotti||[]).length?'<details class="incprd"><summary>📦 Prodotti'+(x.prevNum?' del preventivo':'')+' ('+x.prodotti.length+')</summary><ul class="incpr">'+x.prodotti.map(function(p){ return '<li>'+(p.qty>1?'<b>'+p.qty+'×</b> ':'')+escI(p.titolo)+(p.sotto?' <small>'+escI(p.sotto)+'</small>':'')+'</li>'; }).join('')+'</ul></details>':'')
       +(x.note?'<p class="incn">📝 '+escI(x.note)+'</p>':'')
-      +'<p class="hint">Dati già compilati dall’ufficio: aggiungi le foto, i verbali e premi “Salva ed esci”.</p><button type="button" class="linkbtn" data-incvia>✕ Non è questo lavoro</button></div>'; }
+      +'<p class="hint">Dati già compilati dall’ufficio: aggiungi le foto, i verbali e premi “Salva e invia”.</p><button type="button" class="linkbtn" data-incvia>✕ Non è questo lavoro</button></div>'; }
   if(!L.length) return '';
   return '<div class="incbox"><h4>📋 Da eseguire <span>'+L.length+'</span></h4>'+L.map(function(x){ var c=x.cliente||{};
     return '<button type="button" class="inci" data-incapri="'+escI(x.id)+'"><span class="incic">'+(x.tipo==='assistenza'?'🔧':'🛠')+'</span><span class="inctx"><b>'+escI(c.nome||'Cliente')+'</b><small>'
@@ -425,6 +426,7 @@ document.addEventListener('click', function(e){ var a=e.target.closest&&e.target
   var b=document.querySelector('#rv2Nav [data-v="lav"]'); if(b) b.click(); setTimeout(function(){ RV_INC_APRI(id); },400); }, true);
 (function(){ var c=document.createElement('style'); c.textContent='.incbox{background:#fff8ee;border:1.5px solid #f3c98b;border-radius:16px;padding:12px;margin:0 0 16px}.incbox h4{margin:0 0 8px;font-size:16px}.incbox h4 span{background:#f39a3b;color:#fff;border-radius:99px;padding:1px 9px;font-size:13px;margin-left:4px}'
   +'.inci{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #eadfcd;border-radius:12px;padding:10px;margin:0 0 8px;font:inherit;color:inherit}.incic{font-size:24px}.inctx{flex:1;display:flex;flex-direction:column}.inctx small{color:#666;font-size:12.5px;margin-top:2px}.inci em{font-style:normal;color:#b25d00;font-weight:700;font-size:13px}'
+  +'.incprd{margin:4px 0}.incprd summary{display:inline-block;cursor:pointer;background:#fff;border:1px solid #f3c98b;border-radius:99px;padding:6px 12px;font-weight:700;font-size:13.5px;color:#8a4b00;list-style:none}.incprd summary::-webkit-details-marker{display:none}.incprd[open] summary{margin-bottom:6px}'
   +'.incsel{background:#fff8ee;border:1.5px solid #f39a3b;border-radius:16px;padding:12px 14px;margin:0 0 16px;display:flex;flex-direction:column;gap:4px}.inct{font-weight:700;color:#b25d00;font-size:13px}.incsel small{color:#555}.incpr{margin:6px 0 0;padding-left:18px;font-size:14px}.incpr small{color:#777}.incp{margin:6px 0 0;color:#9a2c00;font-weight:600}.incn{margin:6px 0 0;font-size:14px}';
   document.head.appendChild(c); })();
 
@@ -594,6 +596,205 @@ async function avvia(){ await apriDb(); msg('Apro…');
   ].forEach(function(r){ if(P.js.indexOf(r[0])>=0) P.js=P.js.replace(r[0],r[1]); });
   P.js=P.js.replace("'✓ Inviato in ufficio'","(window.RV2_INCODA?'✓ Chiuso: arriva in ufficio appena c’è rete':'✓ Inviato in ufficio')")
     .replace("'<p class=\"rok\">✓ Già chiuso e inviato.","((window.RV2_CHIUSI||{})[cur.id]?'<p class=\"rinfo\">⏳ Chiuso sul telefono: parte appena c’è rete.':'<p class=\"rok\">✓ Già chiuso e inviato.')+'");
+  /* (22/12/2026) verbali: nuovo modulo al posto di quello del motore (ripresa senza doppioni, modifica/integra, bozza, prodotti a scomparsa) */
+  (function(){ var a=P.js.indexOf('/* ================== SCHEDA LAVORO ESEGUITO'), m='window.RVLAV={html};\n})();', b=a>=0?P.js.indexOf(m,a):-1;
+    if(b>0) P.js=P.js.slice(0,a)+'('+RV_LAV2.toString()+')();'+P.js.slice(b+m.length); })();
+function RV_LAV2(){
+/* ================== SCHEDA LAVORO ESEGUITO (nuova versione 22/12/2026) ==================
+ * - un invio interrotto riprende la STESSA scheda (lavId): niente cartelle doppie, i file già arrivati non si rimandano
+ * - video a pezzi con riprese: se non passa si sceglie Riprova / Chiudi senza video
+ * - bozza salvata nel telefono (anche foto e video): uscendo si sceglie Salva e invia / Tieni in bozza / Elimina
+ * - "I miei verbali": riprendi una scheda non completata, modifica o integra una scheda chiusa, elimina un doppione incompleto
+ * - prodotti del preventivo dietro il pulsante "📦 Prodotti" (non più nelle note) */
+if(!window.MODO_RILEVATORE) return;
+const X=()=>window.RVMAT_CTX;
+const PROD=['Tende da sole','Tende zip','Pergotende','Pergole bioclimatiche','Vetrate panoramiche','Infissi','Zanzariere','Pavimenti SPC','Altro'];
+const INT=['Nuova installazione','Sostituzione','Cambio telo','Riparazione / assistenza','Motorizzazione'];
+const AMB=['Balcone','Terrazzo','Giardino','Attico','Porticato','Pergola esistente','Negozio / dehor'];
+const CAT={inizio:'foto di inizio lavori',foto:'foto di fine lavori',posa:'verbale di posa',assistenza:'verbale di assistenza',video:'video'};
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dorme=ms=>new Promise(z=>setTimeout(z,ms));
+function nuovo(){ return {lavId:'',server:null,statoServer:'',committente:'',nome:'',cognome:'',zona:'',tipo:'mol',data:new Date().toISOString().slice(0,10),prodotti:[],intervento:[],ambiente:[],note:'',prodTesto:'',incarico:'',inizio:[],foto:[],posa:[],assistenza:[],video:[]}; }
+let F=nuovo(), tab='nuova', miei=null, invio=null, bozzaT=null, passa=false;
+window.RV_LAV={set:function(x){ F=Object.assign(nuovo(),x||{}); tab='nuova'; bozzaSalva(); ridisegna(); }, F:function(){ return F; }, ridisegna:function(){ ridisegna(); }};
+function ridisegna(){ const y=window.scrollY; X().home(); window.scrollTo(0,y); }
+const nFile=()=>F.inizio.length+F.foto.length+F.posa.length+F.assistenza.length+F.video.length;
+const sporco=()=>!!(F.lavId||F.incarico||F.nome.trim()||F.cognome.trim()||F.zona.trim()||F.note.trim()||nFile());
+const daInviare=()=>[].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).filter(f=>!f.ok).length;
+
+/* ---------- bozza nel telefono (IndexedDB: tiene anche foto e video) ---------- */
+let dbP=null;
+function db(){ if(dbP) return dbP; dbP=new Promise((ok,ko)=>{ try{ const r=indexedDB.open('mol_lav_bozza',1); r.onupgradeneeded=()=>r.result.createObjectStore('b'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } }); return dbP; }
+async function idb(op,v){ try{ const d=await db(); return await new Promise((ok,ko)=>{ const t=d.transaction('b',op==='get'?'readonly':'readwrite'), s=t.objectStore('b'), r=op==='get'?s.get('cur'):op==='del'?s.delete('cur'):s.put(v,'cur'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }); }catch(e){ return null; } }
+function bozzaSalva(subito){ clearTimeout(bozzaT); const fai=()=>{ if(!sporco()) return idb('del');
+    const c=Object.assign({},F,{t:Date.now()}); ['inizio','foto','posa','assistenza','video'].forEach(k=>{ c[k]=F[k].map(f=>({nome:f.nome,tipo:f.tipo,blob:f.blob,dim:f.dim,mini:f.mini||'',ok:!!f.ok})); }); return idb('put',c); };
+  if(subito) return fai(); bozzaT=setTimeout(fai,700); }
+function bozzaVia(){ clearTimeout(bozzaT); return idb('del'); }
+async function bozzaCarica(){ const b=await idb('get'); if(!b||sporco()) return; const n=Object.assign(nuovo(),b);
+  ['inizio','foto','posa','assistenza','video'].forEach(k=>{ n[k]=(b[k]||[]).map(f=>Object.assign({},f,{anteprima:/^image\//.test(f.tipo)&&f.blob?URL.createObjectURL(f.blob):''})); });
+  n.bozzaDel=b.t; F=n; if(document.querySelector('#pRil .lvform')) ridisegna(); }
+bozzaCarica();
+
+const chips=(k,L)=>`<div class="lvchips">${L.map(v=>`<button type="button" class="lvchip ${F[k].includes(v)?'on':''}" data-lvchip="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+const kb=b=>b>1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const elenco=k=>F[k].length?`<ul class="lvfiles">${F[k].map((f,i)=>`<li class="${f.ok?'ok':''}">${f.anteprima?`<img src="${f.anteprima}" alt="">`:'<span class="lvico">'+(k==='video'?'🎬':'📄')+'</span>'}<span>${esc(f.nome)} <small>${kb(f.dim)}${f.ok?' · ✓ già in ufficio':''}</small></span>${f.ok?'':`<button type="button" class="linkbtn" data-lvtogli="${k}" data-i="${i}" aria-label="Togli">✕</button>`}</li>`).join('')}</ul>`:'';
+const giaSu=k=>F.server&&+F.server[k]?`<small class="lvsu">✓ ${F.server[k]} già in ufficio</small>`:'';
+const campoFile=(k,et,acc,obb)=>`<div class="rf lvf"><span class="rl">${et}${obb?' *':''} ${giaSu(k)}</span>${elenco(k)}<label class="btn small lvadd">＋ Aggiungi<input type="file" ${acc} multiple data-lvfile="${k}" hidden></label></div>`;
+const dataOra=t=>{ try{ return new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
+function html(){
+  const T=`<div class="lvtabs"><button type="button" class="chip ${tab==='nuova'?'on':''}" data-lvtab="nuova">${F.lavId?'✏️ Verbale aperto':'Nuovo verbale'}</button><button type="button" class="chip ${tab==='miei'?'on':''}" data-lvtab="miei">I miei verbali</button></div>`;
+  if(tab==='miei'){ if(miei===null) caricaMiei();
+    return `<h3>🛠 I miei verbali</h3>${T}${miei===null?'<p class="hint">Carico…</p>':!miei.length?'<p class="hint">Nessun verbale ancora.</p>':`<div class="rlist">${miei.map(l=>{ const f=l.file||{}, cart=String(l.cartella||'').split('/').pop();
+      return `<button type="button" class="rcard lvcard ${l.stato==='completato'?'':'lvko'}" data-lvapri="${esc(l.id)}"><b>${esc(l.zona)} · ${esc(l.cliente.cognome)} ${esc(l.cliente.nome)}</b><span>${esc(l.data)} · ${l.tipo==='terzi'?'Conto terzi':'Maestri Ombra Luce'}${cart?' · 📁 '+esc(cart):''}</span><small>${l.stato==='completato'?'✓ chiusa'+(l.modificato?' · modificata':''):'⏳ non completata: tocca per completarla'} · foto ${f.foto||0}${f.video?' · video '+f.video:''}${f.posa||f.assistenza?' · verbali '+((f.posa||0)+(f.assistenza||0)):''}</small><em class="lvapri">${l.stato==='completato'?'Apri ›':'Completa ›'}</em></button>`; }).join('')}</div>`}`; }
+  if(invio) return `<h3>🛠 Verbale di lavoro eseguito</h3><div class="lvprog"><p><b>${esc(invio.msg)}</b></p><div class="lvbar"><i style="width:${Math.round(invio.p*100)}%"></i></div><p class="hint">Non chiudere l’app finché non ha finito. Se si interrompe, il verbale resta in bozza e riparte da dove si è fermato.</p></div>`;
+  const fermo=!!F.lavId, ro=fermo?' readonly':'';
+  const banner=F.lavId?`<div class="lvban ed"><b>${F.statoServer==='completato'?'✏️ Modifica / integrazione di un verbale già chiuso':'▶ Completamento di una scheda rimasta a metà'}</b><span>Aggiungi solo quello che manca: i file già in ufficio restano, non si crea una cartella nuova.</span><button type="button" class="linkbtn" data-lvlascia>✕ Lascia stare</button></div>`
+    :F.bozzaDel&&sporco()?`<div class="lvban"><b>📝 Bozza non inviata${F.bozzaDel?' del '+esc(dataOra(F.bozzaDel)):''}</b><span>Completa e premi “Salva e invia”, oppure eliminala.</span></div>`:'';
+  return `<h3>🛠 Verbale di lavoro eseguito</h3>${T}${banner}${!F.lavId&&window.RV_INC_HTML?window.RV_INC_HTML(F):''}
+    <div class="lvform">
+    <div class="lvtipo${fermo?' fermo':''}"><button type="button" class="${F.tipo==='mol'?'on':''}" data-lvtipo="mol">Lavoro Maestri Ombra Luce</button><button type="button" class="${F.tipo==='terzi'?'on':''}" data-lvtipo="terzi">Montaggio conto terzi</button></div>
+    ${F.tipo==='terzi'&&!F.incarico&&!fermo?`${!window.RV_COMM?(window.RV_COMM=[],X().call('rilCommittenti',X().S.token).then(l=>{ window.RV_COMM=l||[]; ridisegna(); }).catch(()=>{}),''):''}<label class="rf"><span class="rl">Committente * <small>(l’azienda che ci ha dato il lavoro)</small></span><input data-lvin="committente" list="lvComm" value="${esc(F.committente||'')}" autocomplete="off" placeholder="es. NEW TIME"><datalist id="lvComm">${(window.RV_COMM||[]).map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>`:''}
+    <div class="lvrow"><label class="rf"><span class="rl">Nome *</span><input data-lvin="nome" value="${esc(F.nome)}" autocomplete="off"${ro}></label><label class="rf"><span class="rl">Cognome${F.incarico?'':' *'}</span><input data-lvin="cognome" value="${esc(F.cognome)}" autocomplete="off"${ro}></label></div>
+    <div class="lvrow"><label class="rf"><span class="rl">Zona (comune o quartiere) *</span><input data-lvin="zona" value="${esc(F.zona)}" placeholder="es. Ladispoli, Cerveteri, Roma Balduina"${ro}></label><label class="rf"><span class="rl">Data del lavoro</span><input type="date" data-lvin="data" value="${esc(F.data)}"${ro}></label></div>
+    <div class="rf"><span class="rl">Prodotti</span>${chips('prodotti',PROD)}</div>
+    <div class="rf"><span class="rl">Tipo di intervento</span>${chips('intervento',INT)}</div>
+    <div class="rf"><span class="rl">Ambiente</span>${chips('ambiente',AMB)}</div>
+    ${campoFile('inizio','Foto di inizio lavori','accept="image/*"',false)}
+    ${campoFile('foto','Foto di fine lavori','accept="image/*"',!(F.server&&+F.server.foto))}
+    ${campoFile('posa','Verbale di posa','accept="image/*,application/pdf"',false)}
+    ${campoFile('assistenza','Verbale di assistenza','accept="image/*,application/pdf"',false)}
+    ${campoFile('video','Video del montaggio (facoltativo)','accept="video/*"',false)}
+    <label class="rf"><span class="rl">Note</span><textarea data-lvin="note" rows="2" placeholder="es. dettagli del montaggio, problemi riscontrati">${esc(F.note)}</textarea></label>
+    <p class="hint">${F.tipo==='mol'?'Foto e verbali finiscono nella cartella del cliente (Installazione o Assistenza).':'Foto e verbali vanno in PLANETARIO › CONTO TERZI › committente › cliente.'} Le foto vengono usate anche per i social (solo la zona, mai nome o indirizzo).</p>
+    <div class="lvazioni"><button type="button" class="btn" data-lvazzera>${F.lavId?'Annulla':'🗑 Elimina bozza'}</button><button type="button" class="btn primary" data-lvsalva>${F.lavId?'Salva e invia le aggiunte':'Salva e invia'}</button></div></div>`; }
+
+/* copia leggera nel telefono dei lavori inviati da qui: dettagli e miniature (160 px), massimo 30 lavori */
+const LLK='mol_lav_loc';
+function lavLoc(){ try{ return JSON.parse(localStorage.getItem(LLK)||'{}'); }catch(e){ return {}; } }
+function lavLocSalva(id,x){ const L=lavLoc(); L[id]=Object.assign({t:Date.now()},L[id]||{},x); const k=Object.keys(L).sort((a,b)=>(L[b].t||0)-(L[a].t||0)); k.slice(30).forEach(i=>delete L[i]); try{ localStorage.setItem(LLK, JSON.stringify(L)); }catch(e){ try{ k.slice(10).forEach(i=>delete L[i]); localStorage.setItem(LLK, JSON.stringify(L)); }catch(_){} } }
+
+/* finestra generica con scelte: torna il valore del pulsante premuto */
+function scelta(tit, txt, bott){ return new Promise(ok=>{ const m=document.createElement('div'); m.className='svbg rvmod lvdet';
+  m.innerHTML=`<div class="svbox" role="dialog" aria-modal="true"><h3>${tit}</h3>${txt?`<p>${txt}</p>`:''}<div class="row">${bott.map(b=>`<button type="button" class="btn ${b[2]||''}" data-lvsc="${b[0]}">${b[1]}</button>`).join('')}</div></div>`;
+  document.body.appendChild(m); m.addEventListener('click',e=>{ const b=e.target.closest('[data-lvsc]'); if(b){ m.remove(); ok(b.dataset.lvsc); } else if(e.target===m){ m.remove(); ok(''); } }); }); }
+
+function dettaglio(id){ const l=(miei||[]).find(x=>x.id===id); if(!l) return; const loc=lavLoc()[id]||{}, f=l.file||{}, chiusa=l.stato==='completato';
+  const riga=(t,v)=>v&&String(v).trim()?`<div class="lvdr"><span>${t}</span><b>${esc(v)}</b></div>`:'';
+  const dIt=d=>{ try{ return new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return d; } };
+  const m=document.createElement('div'); m.className='svbg rvmod lvdet';
+  m.innerHTML=`<div class="svbox" role="dialog" aria-modal="true" aria-label="Dettaglio lavoro"><h3>🛠 ${esc(l.cliente.cognome)} ${esc(l.cliente.nome)}</h3>
+    <p class="lvst ${chiusa?'ok':''}">${chiusa?'✓ Scheda chiusa e salvata in ufficio':'⏳ Scheda non completata: l’invio si è interrotto prima della chiusura'}</p>
+    ${loc.mini&&loc.mini.length?`<div class="lvmini">${loc.mini.map(u=>`<img src="${u}" alt="Foto di fine lavori">`).join('')}</div>`:''}
+    <div class="lvdl">${riga('Data',dIt(l.data))}${riga('Zona',l.zona)}${riga('Tipo',l.tipo==='terzi'?'Montaggio conto terzi':'Lavoro Maestri Ombra Luce')}${riga('Cartella',l.cartella)}${riga('Prodotti',(l.prodotti||[]).join(', '))}${riga('Intervento',(l.intervento&&l.intervento.length?l.intervento:loc.intervento||[]).join(', '))}${riga('Ambiente',(l.ambiente&&l.ambiente.length?l.ambiente:loc.ambiente||[]).join(', '))}
+      ${riga('File in ufficio',[f.inizio?f.inizio+' foto di inizio':'',f.foto?f.foto+' foto di fine':'',f.video?f.video+' video':'',f.posa?f.posa+' verbale di posa':'',f.assistenza?f.assistenza+' verbale di assistenza':''].filter(Boolean).join(' · ')||'nessuno')}</div>
+    <div class="row">${chiusa?'<button type="button" class="btn primary" data-lvmod>✏️ Modifica / integra</button>':'<button type="button" class="btn primary" data-lvmod>▶ Riprendi e completa</button><button type="button" class="btn" data-lvdel>🗑 Elimina questa scheda incompleta</button>'}<button type="button" class="btn" data-lvx>Chiudi</button></div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click',async e=>{ if(e.target===m||e.target.closest('[data-lvx]')){ m.remove(); return; }
+    if(e.target.closest('[data-lvmod]')){ m.remove(); if(sporco()&&!F.lavId&&daInviare()){ const s=await scelta('Hai una bozza aperta','Aprendo questa scheda la bozza attuale viene eliminata.',[['si','Apri comunque','primary'],['','Annulla']]); if(s!=='si') return; }
+      apri(l, loc); return; }
+    if(e.target.closest('[data-lvdel]')){ const s=await scelta('Eliminare la scheda incompleta?','La cartella <b>'+esc(l.cartella||'del lavoro')+'</b> va nel cestino di Google Drive (si recupera entro 30 giorni). Usalo per i doppioni.',[['si','🗑 Elimina','primary'],['','Annulla']]);
+      if(s!=='si') return; m.remove(); try{ await X().call('rilLavoroElimina', X().S.token, l.id); toast('Scheda eliminata'); miei=null; if(F.lavId===l.id){ F=nuovo(); bozzaVia(); } ridisegna(); }catch(er){ toast(er.message,true); } } }); }
+function apri(l, loc){ loc=loc||{}; [].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).forEach(f=>{ if(f.anteprima) URL.revokeObjectURL(f.anteprima); });
+  F=Object.assign(nuovo(),{lavId:l.id, statoServer:l.stato, server:Object.assign({},l.file||{}), tipo:l.tipo||'mol', nome:(l.cliente||{}).nome||'', cognome:(l.cliente||{}).cognome||'', zona:l.zona||'', data:l.data||F.data,
+    prodotti:(l.prodotti||[]).slice(), intervento:(l.intervento&&l.intervento.length?l.intervento:loc.intervento||[]).slice(), ambiente:(l.ambiente&&l.ambiente.length?l.ambiente:loc.ambiente||[]).slice(), note:l.note||loc.note||'', incarico:l.incaricoId||'', committente:l.committente||''});
+  tab='nuova'; bozzaSalva(true); ridisegna(); window.scrollTo(0,0); }
+async function caricaMiei(){ try{ miei=await X().call('rilLavoriMiei', X().S.token); }catch(e){ if(X().scaduto(e)) return X().esci(e.message); miei=[]; toast(e.message,true); } ridisegna(); }
+
+/* foto: ridotte a 2000 px in JPG; anteprima piccola per l'elenco */
+function riduci(file, max, q){ return new Promise((ok,ko)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const k=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>b?ok(b):ko(new Error('Foto non leggibile')),'image/jpeg',q); }; im.onerror=()=>{ URL.revokeObjectURL(u); ko(new Error('Foto non leggibile: '+file.name)); }; im.src=u; }); }
+const b64=blob=>new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>ko(r.error); r.readAsDataURL(blob); });
+async function aggiungi(k, files){ for(const f of files){ try{
+      if(/^image\//.test(f.type)){ const b=await riduci(f,2000,.85), a=await riduci(f,160,.7); F[k].push({nome:f.name.replace(/\.\w+$/,'')+'.jpg', tipo:'image/jpeg', blob:b, dim:b.size, anteprima:URL.createObjectURL(a), mini:k==='foto'?await new Promise(z=>{ const r=new FileReader(); r.onload=()=>z(r.result); r.onerror=()=>z(''); r.readAsDataURL(a); }):''}); }
+      else if(k==='video' && f.size>500*1048576){ toast('Video troppo grande (oltre 500 MB): '+f.name,true); }
+      else F[k].push({nome:f.name, tipo:f.type||'application/octet-stream', blob:f, dim:f.size}); }catch(e){ toast(e.message,true); } }
+  bozzaSalva(); ridisegna(); }
+function toast(t,bad){ try{ (window.toast||X().toast)(t,bad); }catch(e){ alert(t); } }
+const DEFINITIVO=/non trovata|non valido|non più assegnato|Accesso|PIN|bloccat|Funzione non permessa|troppo grande/i;
+async function provaPiu(fn, volte){ let t=0; while(true){ try{ return await fn(); }catch(e){ if(DEFINITIVO.test(e.message||'')||++t>=volte) throw e; invio&&(invio.msg+=' · ritento…', ridisegna()); await dorme(2500*t); } } }
+/* un file: intero se piccolo, a pezzi (con riprese verificate dal server) se grande */
+async function invia1(id, k, f, P, avanza){
+  if(f.dim<=P){ await provaPiu(async()=>X().call('rilLavoroFile', X().S.token, id, k, f.nome, f.tipo, await b64(f.blob), 0, f.dim, ''), 3); avanza(f.dim); return; }
+  let ses='', i=0, giri=0;
+  while(i<f.dim){ if(++giri>f.dim/P*4+20) throw new Error('caricamento del video bloccato');
+    const pz=f.blob.slice(i, Math.min(f.dim, i+P)); let y;
+    try{ y=await provaPiu(async()=>X().call('rilLavoroFile', X().S.token, id, k, f.nome, f.tipo, await b64(pz), i, f.dim, ses), 4); }
+    catch(e){ if(/scadut/i.test(e.message||'')){ ses=''; avanza(-i); i=0; continue; } throw e; }
+    if(y&&y.fatto){ avanza(f.dim-i); return; }
+    ses=(y&&y.sessione)||ses; const ni=(y&&y.ricevuti!=null)?+y.ricevuti:i+pz.size; avanza(ni-i); i=ni;
+    invio.msg='Invio video: '+f.nome+' ('+Math.round(i/f.dim*100)+'%)'; ridisegna(); }
+}
+async function salva(){
+  if(!F.nome.trim()||(!F.cognome.trim()&&!F.incarico&&!F.lavId)){ toast('Scrivi nome e cognome del cliente',true); return; }
+  if(!F.zona.trim()){ toast('Scrivi la zona',true); return; }
+  if(F.tipo==='terzi' && !F.incarico && !F.lavId && !String(F.committente||'').trim()){ toast('Scrivi il committente del conto terzi',true); return; }
+  if(!F.foto.length && !(F.server&&+F.server.foto)){ toast('Aggiungi almeno una foto di fine lavori',true); return; }
+  const tutti=[].concat(F.inizio.map(f=>['inizio',f]),F.foto.map(f=>['foto',f]),F.posa.map(f=>['posa',f]),F.assistenza.map(f=>['assistenza',f]),F.video.map(f=>['video',f])).filter(x=>!x[1].ok);
+  const totB=tutti.reduce((s,x)=>s+x[1].dim,0)||1; let fatti=0; const avanza=b=>{ fatti+=b; invio.p=Math.max(0,Math.min(1,fatti/totB)); };
+  invio={msg:F.lavId?'Riapro la scheda del lavoro…':'Creo la cartella del lavoro…', p:0}; ridisegna();
+  try{
+    const note=F.prodTesto&&F.note.indexOf(F.prodTesto)<0?(F.note?F.note+'\n':'')+F.prodTesto:F.note;
+    const sch={lavId:F.lavId||'',nome:F.nome,cognome:F.cognome,zona:F.zona,tipo:F.tipo,data:F.data,prodotti:F.prodotti,intervento:F.intervento,ambiente:F.ambiente,note:note,incarico:F.incarico||'',committente:F.tipo==='terzi'?String(F.committente||'').trim():''};
+    const r=await provaPiu(()=>X().call('rilLavoroInizia', X().S.token, JSON.stringify(sch)), 3), P=r.pezzo||3145728;
+    F.lavId=r.id; if(!F.statoServer) F.statoServer='caricamento'; bozzaSalva(true);
+    let senzaVideo=false;
+    for(const [k,f] of tutti){ if(senzaVideo&&k==='video') continue;
+      invio.msg='Invio '+CAT[k]+': '+f.nome; ridisegna();
+      while(true){ try{ await invia1(r.id, k, f, P, avanza); f.ok=true; bozzaSalva(); break; }
+        catch(e){ if(k!=='video'||DEFINITIVO.test(e.message||'')) throw e;
+          const s=await scelta('🎬 Il video non è passato', esc(e.message)+'<br>Con poca rete i video fanno fatica: puoi riprovare ora, chiudere il verbale senza video (lo aggiungi dopo da “I miei verbali” › Modifica / integra) o lasciarlo in bozza.',[['riprova','↻ Riprova il video','primary'],['senza','Chiudi senza video'],['','Lascia in bozza']]);
+          if(s==='riprova'){ invio.msg='Invio video: '+f.nome; ridisegna(); continue; }
+          if(s==='senza'){ senzaVideo=true; break; }
+          throw new Error('video non caricato'); } } }
+    invio={msg:'Chiudo la scheda e preparo il PDF…', p:1}; ridisegna();
+    const z=await provaPiu(()=>X().call('rilLavoroChiudi', X().S.token, r.id), 2);
+    const rimasti=[].concat(F.video).filter(f=>!f.ok);
+    lavLocSalva(r.id, {intervento:F.intervento.slice(), ambiente:F.ambiente.slice(), note:F.note, mini:F.foto.map(f=>f.mini).filter(Boolean).slice(0,8)});
+    if(rimasti.length){ /* chiusa senza video: il video resta in bozza, attaccato alla stessa scheda */
+      F.statoServer='completato'; F.server=Object.assign({},F.server||{},{foto:z.foto,video:z.video}); invio=null; bozzaSalva(true);
+      toast('✓ Verbale chiuso senza video. Il video resta qui: quando hai rete premi “Salva e invia le aggiunte”.'); ridisegna(); return; }
+    [].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).forEach(f=>{ if(f.anteprima) URL.revokeObjectURL(f.anteprima); });
+    const eraMod=F.statoServer==='completato';
+    F=nuovo(); invio=null; miei=null; tab='miei'; await bozzaVia(); try{ window.RV_INC_CARICA&&window.RV_INC_CARICA(true); }catch(_){}
+    toast(eraMod?'✓ Verbale aggiornato':'✓ Lavoro salvato'+(z.abbinamento==='trovato'||z.abbinamento==='collegato'?' nella cartella di '+z.cliente:z.abbinamento&&z.abbinamento!=='non serve'?' (cliente da collegare in ufficio)':'')); X().home();
+  }catch(e){ invio=null; bozzaSalva(true); if(X().scaduto(e)) return X().esci(e.message);
+    toast(e.message==='video non caricato'?'Verbale in bozza: il video non è partito. Riprova quando hai rete.':'Invio interrotto: '+e.message+'. Il verbale resta in bozza: premi di nuovo “Salva e invia”, riparte da dove si è fermato (niente doppioni).',true); ridisegna(); } }
+
+/* uscita dalla scheda con dati non inviati: Salva e invia / Tieni in bozza / Elimina */
+document.addEventListener('click', async e=>{ if(passa) return; const b=e.target.closest&&e.target.closest('#rv2Nav button,#rv2Casa'); if(!b) return;
+  if(!document.querySelector('#pRil .lvform')&&!invio) return; if(b.dataset&&b.dataset.v==='lav'&&!invio) return;
+  if(invio){ e.preventDefault(); e.stopImmediatePropagation(); toast('Attendi: sto inviando il verbale',true); return; }
+  if(!sporco()||(!daInviare()&&!F.lavId&&!F.incarico&&!F.nome.trim())) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const s=await scelta('Il verbale non è ancora inviato', 'Cosa vuoi fare?',[['invia','💾 Salva e invia ora','primary'],['bozza','📝 Tieni in bozza ed esci'],['elimina','🗑 Elimina ed esci'],['','Resta qui']]);
+  if(!s) return; if(s==='invia'){ salva(); return; }
+  if(s==='bozza') await bozzaSalva(true); else { [].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).forEach(f=>{ if(f.anteprima) URL.revokeObjectURL(f.anteprima); }); F=nuovo(); await bozzaVia(); }
+  passa=true; try{ b.click(); }finally{ passa=false; } }, true);
+window.addEventListener('pagehide', ()=>{ if(sporco()) bozzaSalva(true); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&sporco()) bozzaSalva(true); });
+
+document.addEventListener('click', async e=>{ const a=e.target.closest('#pRil [data-lvapri]'); if(a){ dettaglio(a.dataset.lvapri); return; }
+  const b=e.target.closest('#pRil [data-lvchip],#pRil [data-lvtipo],#pRil [data-lvtogli],#pRil [data-lvtab],#pRil [data-lvsalva],#pRil [data-lvazzera],#pRil [data-lvlascia],#pRil [data-lvprod]'); if(!b||invio) return; const d=b.dataset;
+  if(d.lvchip){ const L=F[d.lvchip], i=L.indexOf(d.v); if(i>=0) L.splice(i,1); else L.push(d.v); bozzaSalva(); ridisegna(); return; }
+  if(d.lvtipo){ if(F.lavId) return; F.tipo=d.lvtipo; bozzaSalva(); ridisegna(); return; }
+  if(d.lvtogli){ const f=F[d.lvtogli].splice(+d.i,1)[0]; if(f&&f.anteprima) URL.revokeObjectURL(f.anteprima); bozzaSalva(); ridisegna(); return; }
+  if(d.lvtab){ tab=d.lvtab; if(tab==='miei') miei=null; ridisegna(); return; }
+  if(d.lvazzera!==undefined||d.lvlascia!==undefined){ if(!sporco()){ F=nuovo(); ridisegna(); return; }
+    const s=await scelta(F.lavId?'Chiudere senza inviare le aggiunte?':'Eliminare la bozza?', F.lavId?'La scheda in ufficio resta com’è.':'Foto, video e dati non inviati vengono tolti dal telefono.',[['si',F.lavId?'Sì, chiudi':'🗑 Elimina','primary'],['','Annulla']]);
+    if(s==='si'){ [].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).forEach(f=>{ if(f.anteprima) URL.revokeObjectURL(f.anteprima); }); F=nuovo(); await bozzaVia(); ridisegna(); } return; }
+  if(d.lvsalva!==undefined){ salva(); return; } });
+document.addEventListener('input', e=>{ const t=e.target; if(t.matches('#pRil [data-lvin]')&&!t.readOnly){ F[t.dataset.lvin]=t.value; bozzaSalva(); } });
+document.addEventListener('change', e=>{ const t=e.target; if(t.matches('#pRil [data-lvfile]')){ const fs=[...t.files]; t.value=''; aggiungi(t.dataset.lvfile, fs); } });
+const css=document.createElement('style'); css.textContent=`.lvtabs{display:flex;gap:8px;margin:0 0 12px}.lvform .rf{display:block;margin:0 0 12px}.lvrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.lvrow{grid-template-columns:1fr}}
+.lvtipo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}.lvtipo button{padding:12px 8px;border-radius:10px;border:2px solid var(--line);background:var(--surface);font-weight:600}.lvtipo button.on{border-color:#f39a3b;background:#fff4e6;color:#8a4b00}.lvtipo.fermo button:not(.on){opacity:.4}
+.lvchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.lvchip{border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:7px 12px;font-size:14px}.lvchip.on{background:#f39a3b;border-color:#f39a3b;color:#fff;font-weight:600}
+.lvfiles{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.lvfiles li{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px}.lvfiles li.ok{background:#eef8f1;border-color:#bfe3cb}.lvfiles img{width:48px;height:48px;object-fit:cover;border-radius:6px}.lvfiles span{flex:1;font-size:13px;word-break:break-all}.lvico{font-size:26px;flex:none!important}.lvsu{color:#1e6b3a;font-weight:600;margin-left:6px}
+.lvadd{display:inline-block;margin-top:4px;cursor:pointer}.lvprog{padding:16px 0}.lvbar{height:10px;background:#eee;border-radius:9px;overflow:hidden}.lvbar i{display:block;height:100%;background:#f39a3b;transition:width .3s}.lvcard{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit;position:relative}.lvcard span{font-size:13px;color:var(--muted)}.lvcard .lvapri{position:absolute;right:14px;top:14px;font-style:normal;font-size:13px;font-weight:700;color:#d9800f}.lvcard.lvko{border-color:#f3c98b!important;background:#fffaf2}
+.lvban{display:flex;flex-direction:column;gap:3px;background:#fff8ee;border:1.5px solid #f3c98b;border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px}.lvban.ed{background:#eef4ff;border-color:#b9cdf3}.lvban span{color:#555;font-size:13px}.lvban .linkbtn{align-self:flex-start;margin-top:2px}
+.lvazioni{display:grid;grid-template-columns:1fr 2fr;gap:8px;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--bg,#fff);padding:8px 0}
+.lvdet .svbox{max-width:560px}.lvdet .row{grid-template-columns:1fr!important;display:grid!important;gap:8px}.lvdet .row .btn{width:100%}.lvst{margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#fff3df;color:#8a5200;font-weight:600;font-size:14px}.lvst.ok{background:#e8f5ec;color:#1e6b3a}.lvmini{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.lvmini img{width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none}.lvdl{display:flex;flex-direction:column;gap:0}.lvdr{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eee;font-size:14px}.lvdr span{color:#777}.lvdr b{text-align:right;font-weight:600;word-break:break-word}`; document.head.appendChild(css);
+window.RVLAV={html};
+}
+
   var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
   document.getElementById('rvBoot').remove(); document.body.insertAdjacentHTML('afterbegin', P.body); document.body.classList.add('rv2');
   var sc=document.createElement('script'); sc.textContent=P.js; document.body.appendChild(sc);
