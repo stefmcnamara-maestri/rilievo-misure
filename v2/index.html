@@ -99,7 +99,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-22c';
+var APP_V='2026-12-22d';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -649,14 +649,14 @@ function html(){
     return `<h3>🛠 I miei verbali</h3>${T}${miei===null?'<p class="hint">Carico…</p>':!miei.length?'<p class="hint">Nessun verbale ancora.</p>':`<div class="rlist">${miei.map(l=>{ const f=l.file||{}, cart=String(l.cartella||'').split('/').pop();
       return `<button type="button" class="rcard lvcard ${l.stato==='completato'?'':'lvko'}" data-lvapri="${esc(l.id)}"><b>${esc(l.zona)} · ${esc(l.cliente.cognome)} ${esc(l.cliente.nome)}</b><span>${esc(l.data)} · ${l.tipo==='terzi'?'Conto terzi':'Maestri Ombra Luce'}${cart?' · 📁 '+esc(cart):''}</span><small>${l.stato==='completato'?'✓ chiusa'+(l.modificato?' · modificata':''):'⏳ non completata: tocca per completarla'} · foto ${f.foto||0}${f.video?' · video '+f.video:''}${f.posa||f.assistenza?' · verbali '+((f.posa||0)+(f.assistenza||0)):''}</small><em class="lvapri">${l.stato==='completato'?'Apri ›':'Completa ›'}</em></button>`; }).join('')}</div>`}`; }
   if(invio) return `<h3>🛠 Verbale di lavoro eseguito</h3><div class="lvprog"><p><b>${esc(invio.msg)}</b></p><div class="lvbar"><i style="width:${Math.round(invio.p*100)}%"></i></div><p class="hint">Non chiudere l’app finché non ha finito. Se si interrompe, il verbale resta in bozza e riparte da dove si è fermato.</p></div>`;
-  const fermo=!!F.lavId, ro=fermo?' readonly':'';
-  const banner=F.lavId?`<div class="lvban ed"><b>${F.statoServer==='completato'?'✏️ Modifica / integrazione di un verbale già chiuso':'▶ Completamento di una scheda rimasta a metà'}</b><span>Aggiungi solo quello che manca: i file già in ufficio restano, non si crea una cartella nuova.</span><button type="button" class="linkbtn" data-lvlascia>✕ Lascia stare</button></div>`
+  const fermo=!!F.lavId, ro='';
+  const banner=F.lavId?`<div class="lvban ed"><b>${F.statoServer==='completato'?'✏️ Modifica / integrazione di un verbale già chiuso':'▶ Completamento di una scheda rimasta a metà'}</b><span>Puoi correggere i dati e le note e aggiungere file: i file già in ufficio restano e il PDF del verbale viene rifatto (il vecchio va nel cestino).</span><button type="button" class="linkbtn" data-lvlascia>✕ Lascia stare</button></div>`
     :F.bozzaDel&&sporco()?`<div class="lvban"><b>📝 Bozza non inviata${F.bozzaDel?' del '+esc(dataOra(F.bozzaDel)):''}</b><span>Completa e premi “Salva e invia”, oppure eliminala.</span></div>`:'';
   const selBtn=`<button type="button" class="lvsel" data-lvsel>📋 SELEZIONA VERBALE <small>lavori da eseguire · i miei verbali · verbale vuoto</small></button>`;
   return `<h3>🛠 Verbale di lavoro eseguito</h3>${T}${banner}${selBtn}${!F.lavId&&window.RV_INC_HTML?window.RV_INC_HTML(F):''}
     <div class="lvform">
     <div class="lvtipo${fermo?' fermo':''}"><button type="button" class="${F.tipo==='mol'?'on':''}" data-lvtipo="mol">Lavoro Maestri Ombra Luce</button><button type="button" class="${F.tipo==='terzi'?'on':''}" data-lvtipo="terzi">Montaggio conto terzi</button></div>
-    ${F.tipo==='terzi'&&!F.incarico&&!fermo?`${!window.RV_COMM?(window.RV_COMM=[],X().call('rilCommittenti',X().S.token).then(l=>{ window.RV_COMM=l||[]; ridisegna(); }).catch(()=>{}),''):''}<label class="rf"><span class="rl">Committente * <small>(l’azienda che ci ha dato il lavoro)</small></span><input data-lvin="committente" list="lvComm" value="${esc(F.committente||'')}" autocomplete="off" placeholder="es. NEW TIME"><datalist id="lvComm">${(window.RV_COMM||[]).map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>`:''}
+    ${F.tipo==='terzi'&&!F.incarico?`${!window.RV_COMM?(window.RV_COMM=[],X().call('rilCommittenti',X().S.token).then(l=>{ window.RV_COMM=l||[]; ridisegna(); }).catch(()=>{}),''):''}<label class="rf"><span class="rl">Committente * <small>(l’azienda che ci ha dato il lavoro)</small></span><input data-lvin="committente" list="lvComm" value="${esc(F.committente||'')}" autocomplete="off" placeholder="es. NEW TIME"><datalist id="lvComm">${(window.RV_COMM||[]).map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>`:''}
     <div class="lvrow"><label class="rf"><span class="rl">Nome *</span><input data-lvin="nome" value="${esc(F.nome)}" autocomplete="off"${ro}></label><label class="rf"><span class="rl">Cognome${F.incarico?'':' *'}</span><input data-lvin="cognome" value="${esc(F.cognome)}" autocomplete="off"${ro}></label></div>
     <div class="lvrow"><label class="rf"><span class="rl">Zona (comune o quartiere) *</span><input data-lvin="zona" value="${esc(F.zona)}" placeholder="es. Ladispoli, Cerveteri, Roma Balduina"${ro}></label><label class="rf"><span class="rl">Data del lavoro</span><input type="date" data-lvin="data" value="${esc(F.data)}"${ro}></label></div>
     <div class="rf"><span class="rl">Prodotti</span>${chips('prodotti',PROD)}</div>
@@ -670,7 +670,7 @@ function html(){
     <label class="rf"><span class="rl">Note</span><textarea data-lvin="note" rows="2" placeholder="es. dettagli del montaggio, problemi riscontrati">${esc(F.note)}</textarea></label>
     <p class="hint">${F.tipo==='mol'?'Foto e verbali finiscono nella cartella del cliente (Installazione o Assistenza).':'Foto e verbali vanno in PLANETARIO › CONTO TERZI › committente › cliente.'} Le foto vengono usate anche per i social (solo la zona, mai nome o indirizzo).</p>
     ${errore?`<div class="lverr" role="alert"><b>⚠ ${esc(errore)}</b><button type="button" class="linkbtn" data-lverrx>✕</button></div>`:''}
-    <div class="lvazioni"><button type="button" class="btn" data-lvazzera>${F.lavId?'Annulla':'🗑 Elimina bozza'}</button><button type="button" class="btn primary" data-lvsalva>${F.lavId?'Salva e invia le aggiunte':'Salva e invia'}</button></div></div>`; }
+    <div class="lvazioni"><button type="button" class="btn" data-lvazzera>${F.lavId?'Annulla':'🗑 Elimina bozza'}</button><button type="button" class="btn primary" data-lvsalva>${F.lavId?'Salva e rifai il PDF':'Salva e invia'}</button></div></div>`; }
 
 /* copia leggera nel telefono dei lavori inviati da qui: dettagli e miniature (160 px), massimo 30 lavori */
 const LLK='mol_lav_loc';
