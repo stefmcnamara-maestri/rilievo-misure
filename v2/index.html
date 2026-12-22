@@ -21,6 +21,7 @@ body{margin:0}
 #rv2Nav button{background:none;border:0;color:#bdbdbd;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 10.5px/1.1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:4px 0;-webkit-tap-highlight-color:transparent}
 #rv2Nav button span{font-size:21px;line-height:1}#rv2Nav button.on{color:#f39a3b}
 #rv2Nav button.nuovo span{background:#f39a3b;color:#1b1b1b;border-radius:12px;width:40px;height:30px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+body.rv2 .toast{bottom:calc(92px + env(safe-area-inset-bottom))!important;z-index:100001!important;max-width:min(92vw,560px);text-align:center;font-size:14.5px!important;line-height:1.35;padding:12px 16px!important;border-radius:12px!important;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 body.rv2 .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important;padding-top:calc(30px + env(safe-area-inset-top))}
 /* app: pulsanti e campi comodi da toccare */
 body.rv2 .rvbtns,body.rv2 .rvhi .rvstato{display:none!important}
@@ -98,7 +99,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-22a';
+var APP_V='2026-12-22b';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -615,7 +616,7 @@ const CAT={inizio:'foto di inizio lavori',foto:'foto di fine lavori',posa:'verba
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dorme=ms=>new Promise(z=>setTimeout(z,ms));
 function nuovo(){ return {lavId:'',server:null,statoServer:'',committente:'',nome:'',cognome:'',zona:'',tipo:'mol',data:new Date().toISOString().slice(0,10),prodotti:[],intervento:[],ambiente:[],note:'',prodTesto:'',incarico:'',inizio:[],foto:[],posa:[],assistenza:[],video:[]}; }
-let F=nuovo(), tab='nuova', miei=null, invio=null, bozzaT=null, passa=false;
+let F=nuovo(), tab='nuova', miei=null, invio=null, bozzaT=null, passa=false, errore='';
 window.RV_LAV={set:function(x){ F=Object.assign(nuovo(),x||{}); tab='nuova'; bozzaSalva(); ridisegna(); }, F:function(){ return F; }, ridisegna:function(){ ridisegna(); }};
 function ridisegna(){ const y=window.scrollY; X().home(); window.scrollTo(0,y); }
 const nFile=()=>F.inizio.length+F.foto.length+F.posa.length+F.assistenza.length+F.video.length;
@@ -666,6 +667,7 @@ function html(){
     ${campoFile('video','Video del montaggio (facoltativo)','accept="video/*"',false)}
     <label class="rf"><span class="rl">Note</span><textarea data-lvin="note" rows="2" placeholder="es. dettagli del montaggio, problemi riscontrati">${esc(F.note)}</textarea></label>
     <p class="hint">${F.tipo==='mol'?'Foto e verbali finiscono nella cartella del cliente (Installazione o Assistenza).':'Foto e verbali vanno in PLANETARIO › CONTO TERZI › committente › cliente.'} Le foto vengono usate anche per i social (solo la zona, mai nome o indirizzo).</p>
+    ${errore?`<div class="lverr" role="alert"><b>⚠ ${esc(errore)}</b><button type="button" class="linkbtn" data-lverrx>✕</button></div>`:''}
     <div class="lvazioni"><button type="button" class="btn" data-lvazzera>${F.lavId?'Annulla':'🗑 Elimina bozza'}</button><button type="button" class="btn primary" data-lvsalva>${F.lavId?'Salva e invia le aggiunte':'Salva e invia'}</button></div></div>`; }
 
 /* copia leggera nel telefono dei lavori inviati da qui: dettagli e miniature (160 px), massimo 30 lavori */
@@ -708,7 +710,7 @@ async function aggiungi(k, files){ for(const f of files){ try{
       else if(k==='video' && f.size>500*1048576){ toast('Video troppo grande (oltre 500 MB): '+f.name,true); }
       else F[k].push({nome:f.name, tipo:f.type||'application/octet-stream', blob:f, dim:f.size}); }catch(e){ toast(e.message,true); } }
   bozzaSalva(); ridisegna(); }
-function toast(t,bad){ try{ (window.toast||X().toast)(t,bad); }catch(e){ alert(t); } }
+function toast(t,bad){ if(bad){ errore=t; setTimeout(()=>{ if(!invio&&tab==='nuova'&&document.querySelector('#pRil .lvform')) ridisegna(); const b=document.querySelector('#pRil .lverr'); if(b) b.scrollIntoView({block:'center',behavior:'smooth'}); },60); } try{ (window.toast||X().toast)(t,bad); }catch(e){ if(!bad) alert(t); } }
 const DEFINITIVO=/non trovata|non valido|non più assegnato|Accesso|PIN|bloccat|Funzione non permessa|troppo grande/i;
 async function provaPiu(fn, volte){ let t=0; while(true){ try{ return await fn(); }catch(e){ if(DEFINITIVO.test(e.message||'')||++t>=volte) throw e; invio&&(invio.msg+=' · ritento…', ridisegna()); await dorme(2500*t); } } }
 /* un file: intero se piccolo, a pezzi (con riprese verificate dal server) se grande */
@@ -723,7 +725,7 @@ async function invia1(id, k, f, P, avanza){
     ses=(y&&y.sessione)||ses; const ni=(y&&y.ricevuti!=null)?+y.ricevuti:i+pz.size; avanza(ni-i); i=ni;
     invio.msg='Invio video: '+f.nome+' ('+Math.round(i/f.dim*100)+'%)'; ridisegna(); }
 }
-async function salva(){
+async function salva(){ errore='';
   if(!F.nome.trim()||(!F.cognome.trim()&&!F.incarico&&!F.lavId)){ toast('Scrivi nome e cognome del cliente',true); return; }
   if(!F.zona.trim()){ toast('Scrivi la zona',true); return; }
   if(F.tipo==='terzi' && !F.incarico && !F.lavId && !String(F.committente||'').trim()){ toast('Scrivi il committente del conto terzi',true); return; }
@@ -772,6 +774,7 @@ document.addEventListener('click', async e=>{ if(passa) return; const b=e.target
 window.addEventListener('pagehide', ()=>{ if(sporco()) bozzaSalva(true); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&sporco()) bozzaSalva(true); });
 
+document.addEventListener('click', e=>{ if(e.target.closest('#pRil [data-lverrx]')){ errore=''; ridisegna(); } });
 document.addEventListener('click', async e=>{ const a=e.target.closest('#pRil [data-lvapri]'); if(a){ dettaglio(a.dataset.lvapri); return; }
   const b=e.target.closest('#pRil [data-lvchip],#pRil [data-lvtipo],#pRil [data-lvtogli],#pRil [data-lvtab],#pRil [data-lvsalva],#pRil [data-lvazzera],#pRil [data-lvlascia],#pRil [data-lvprod]'); if(!b||invio) return; const d=b.dataset;
   if(d.lvchip){ const L=F[d.lvchip], i=L.indexOf(d.v); if(i>=0) L.splice(i,1); else L.push(d.v); bozzaSalva(); ridisegna(); return; }
@@ -790,11 +793,13 @@ const css=document.createElement('style'); css.textContent=`.lvtabs{display:flex
 .lvfiles{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.lvfiles li{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px}.lvfiles li.ok{background:#eef8f1;border-color:#bfe3cb}.lvfiles img{width:48px;height:48px;object-fit:cover;border-radius:6px}.lvfiles span{flex:1;font-size:13px;word-break:break-all}.lvico{font-size:26px;flex:none!important}.lvsu{color:#1e6b3a;font-weight:600;margin-left:6px}
 .lvadd{display:inline-block;margin-top:4px;cursor:pointer}.lvprog{padding:16px 0}.lvbar{height:10px;background:#eee;border-radius:9px;overflow:hidden}.lvbar i{display:block;height:100%;background:#f39a3b;transition:width .3s}.lvcard{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit;position:relative}.lvcard span{font-size:13px;color:var(--muted)}.lvcard .lvapri{position:absolute;right:14px;top:14px;font-style:normal;font-size:13px;font-weight:700;color:#d9800f}.lvcard.lvko{border-color:#f3c98b!important;background:#fffaf2}
 .lvban{display:flex;flex-direction:column;gap:3px;background:#fff8ee;border:1.5px solid #f3c98b;border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px}.lvban.ed{background:#eef4ff;border-color:#b9cdf3}.lvban span{color:#555;font-size:13px}.lvban .linkbtn{align-self:flex-start;margin-top:2px}
+.lverr{display:flex;gap:10px;align-items:flex-start;background:#fdecea;border:1.5px solid #e0584b;color:#8a1c12;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.35}.lverr b{flex:1;font-weight:600}.lverr .linkbtn{color:#8a1c12}
 .lvazioni{display:grid;grid-template-columns:1fr 2fr;gap:8px;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--bg,#fff);padding:8px 0}
 .lvdet .svbox{max-width:560px}.lvdet .row{grid-template-columns:1fr!important;display:grid!important;gap:8px}.lvdet .row .btn{width:100%}.lvst{margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#fff3df;color:#8a5200;font-weight:600;font-size:14px}.lvst.ok{background:#e8f5ec;color:#1e6b3a}.lvmini{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.lvmini img{width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none}.lvdl{display:flex;flex-direction:column;gap:0}.lvdr{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eee;font-size:14px}.lvdr span{color:#777}.lvdr b{text-align:right;font-weight:600;word-break:break-word}`; document.head.appendChild(css);
 window.RVLAV={html};
 }
 
+  P.js=P.js.replace("setTimeout(()=>t.remove(),bad?5000:2200); }","setTimeout(()=>t.remove(),bad?10000:2500); t.addEventListener('click',()=>t.remove()); }");
   var st=document.createElement('style'); st.textContent=P.css; document.head.appendChild(st);
   document.getElementById('rvBoot').remove(); document.body.insertAdjacentHTML('afterbegin', P.body); document.body.classList.add('rv2');
   var sc=document.createElement('script'); sc.textContent=P.js; document.body.appendChild(sc);
