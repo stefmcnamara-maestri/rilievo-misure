@@ -99,7 +99,7 @@ body.rv2 .rlato{gap:12px}body.rv2 .rfoto,body.rv2 .rprod,body.rv2 .rfiltri,body.
    ===================================================================== */
 (function(){
 'use strict';
-var APP_V='2026-12-22b';
+var APP_V='2026-12-22c';
 var MOTORE_V='1796935202885-6270863';      /* versione del motore incluso nell'app (data e peso di Rilevatore_app.txt) */
 var API=window.RIL_API;
 var msg=function(t){ var m=document.getElementById('rvMsg'); if(m) m.textContent=t; };
@@ -404,6 +404,7 @@ function incPrep(x){ var c=x.cliente||{}, pr=(x.prodotti||[]).map(function(p){ r
     intervento:[x.tipo==='assistenza'?'Riparazione / assistenza':'Nuova installazione'],
     note:[x.terzi?'Conto terzi per '+(x.terzi.nome||'')+(x.terzi.referente?' (rif. '+x.terzi.referente+')':''):'', x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n'),
     prodTesto:pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):''}; }
+window.RV_INC_LISTA=function(){ return INC.L||[]; };
 window.RV_INC_APRI=function(id){ var x=(INC.L||[]).find(function(y){ return y.id===id; }); if(!x||!window.RV_LAV) return; RV_LAV.set(incPrep(x)); window.scrollTo(0,0); };
 function escI(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function dIt2(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}); }catch(e){ return d; } }
@@ -414,7 +415,7 @@ window.RV_INC_HTML=function(F){ RV_INC_CARICA(false); var L=INC.L||[];
       +(x.problema?'<p class="incp">⚠ '+escI(x.problema)+'</p>':'')
       +((x.prodotti||[]).length?'<details class="incprd"><summary>📦 Prodotti'+(x.prevNum?' del preventivo':'')+' ('+x.prodotti.length+')</summary><ul class="incpr">'+x.prodotti.map(function(p){ return '<li>'+(p.qty>1?'<b>'+p.qty+'×</b> ':'')+escI(p.titolo)+(p.sotto?' <small>'+escI(p.sotto)+'</small>':'')+'</li>'; }).join('')+'</ul></details>':'')
       +(x.note?'<p class="incn">📝 '+escI(x.note)+'</p>':'')
-      +'<p class="hint">Dati già compilati dall’ufficio: aggiungi le foto, i verbali e premi “Salva e invia”.</p><button type="button" class="linkbtn" data-incvia>✕ Non è questo lavoro</button></div>'; }
+      +'<p class="hint">Dati già compilati dall’ufficio: aggiungi le foto, i verbali e premi “Salva e invia”.</p></div>'; }
   if(!L.length) return '';
   return '<div class="incbox"><h4>📋 Da eseguire <span>'+L.length+'</span></h4>'+L.map(function(x){ var c=x.cliente||{};
     return '<button type="button" class="inci" data-incapri="'+escI(x.id)+'"><span class="incic">'+(x.tipo==='assistenza'?'🔧':'🛠')+'</span><span class="inctx"><b>'+escI(c.nome||'Cliente')+'</b><small>'
@@ -651,7 +652,8 @@ function html(){
   const fermo=!!F.lavId, ro=fermo?' readonly':'';
   const banner=F.lavId?`<div class="lvban ed"><b>${F.statoServer==='completato'?'✏️ Modifica / integrazione di un verbale già chiuso':'▶ Completamento di una scheda rimasta a metà'}</b><span>Aggiungi solo quello che manca: i file già in ufficio restano, non si crea una cartella nuova.</span><button type="button" class="linkbtn" data-lvlascia>✕ Lascia stare</button></div>`
     :F.bozzaDel&&sporco()?`<div class="lvban"><b>📝 Bozza non inviata${F.bozzaDel?' del '+esc(dataOra(F.bozzaDel)):''}</b><span>Completa e premi “Salva e invia”, oppure eliminala.</span></div>`:'';
-  return `<h3>🛠 Verbale di lavoro eseguito</h3>${T}${banner}${!F.lavId&&window.RV_INC_HTML?window.RV_INC_HTML(F):''}
+  const selBtn=`<button type="button" class="lvsel" data-lvsel>📋 SELEZIONA VERBALE <small>lavori da eseguire · i miei verbali · verbale vuoto</small></button>`;
+  return `<h3>🛠 Verbale di lavoro eseguito</h3>${T}${banner}${selBtn}${!F.lavId&&window.RV_INC_HTML?window.RV_INC_HTML(F):''}
     <div class="lvform">
     <div class="lvtipo${fermo?' fermo':''}"><button type="button" class="${F.tipo==='mol'?'on':''}" data-lvtipo="mol">Lavoro Maestri Ombra Luce</button><button type="button" class="${F.tipo==='terzi'?'on':''}" data-lvtipo="terzi">Montaggio conto terzi</button></div>
     ${F.tipo==='terzi'&&!F.incarico&&!fermo?`${!window.RV_COMM?(window.RV_COMM=[],X().call('rilCommittenti',X().S.token).then(l=>{ window.RV_COMM=l||[]; ridisegna(); }).catch(()=>{}),''):''}<label class="rf"><span class="rl">Committente * <small>(l’azienda che ci ha dato il lavoro)</small></span><input data-lvin="committente" list="lvComm" value="${esc(F.committente||'')}" autocomplete="off" placeholder="es. NEW TIME"><datalist id="lvComm">${(window.RV_COMM||[]).map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>`:''}
@@ -696,6 +698,24 @@ function dettaglio(id){ const l=(miei||[]).find(x=>x.id===id); if(!l) return; co
       apri(l, loc); return; }
     if(e.target.closest('[data-lvdel]')){ const s=await scelta('Eliminare la scheda incompleta?','La cartella <b>'+esc(l.cartella||'del lavoro')+'</b> va nel cestino di Google Drive (si recupera entro 30 giorni). Usalo per i doppioni.',[['si','🗑 Elimina','primary'],['','Annulla']]);
       if(s!=='si') return; m.remove(); try{ await X().call('rilLavoroElimina', X().S.token, l.id); toast('Scheda eliminata'); miei=null; if(F.lavId===l.id){ F=nuovo(); bozzaVia(); } ridisegna(); }catch(er){ toast(er.message,true); } } }); }
+async function seleziona(){
+  const L=(window.RV_INC_LISTA?window.RV_INC_LISTA():[]), dIt=d=>{ try{ return new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}); }catch(e){ return d||''; } };
+  const m=document.createElement('div'); m.className='svbg rvmod lvdet lvselm';
+  m.innerHTML=`<div class="svbox" role="dialog" aria-modal="true" aria-label="Seleziona verbale"><h3>📋 Seleziona verbale</h3>
+    ${L.length?`<p class="lvsezt">Lavori da eseguire</p>`+L.map(x=>{ const c=x.cliente||{}, on=F.incarico===x.id; return `<button type="button" class="lvopz ${on?'on':''}" data-lvinc="${esc(x.id)}"><span>${x.tipo==='assistenza'?'🔧':'🛠'}</span><b>${esc(c.nome||'Cliente')}${on?' <em>· aperto ora</em>':''}</b><small>${esc([x.data?dIt(x.data)+(x.ora?' '+x.ora:''):'data da fissare', c.cantiere||c.indirizzo, x.prevNum].filter(Boolean).join(' · '))}</small></button>`; }).join(''):'<p class="hint">Nessun lavoro assegnato da eseguire.</p>'}
+    <p class="lvsezt">Altro</p>
+    <button type="button" class="lvopz" data-lvmiei><span>🗂</span><b>I miei verbali</b><small>riprendi una scheda a metà o modifica un verbale chiuso</small></button>
+    <button type="button" class="lvopz" data-lvvuoto><span>＋</span><b>Verbale vuoto</b><small>lavoro non presente in elenco</small></button>
+    <div class="row"><button type="button" class="btn" data-lvx>Chiudi</button></div></div>`;
+  document.body.appendChild(m);
+  const conferma=async()=>{ if(!daInviare()&&!F.lavId) return true; const s=await scelta('Cambiare verbale?','Il verbale aperto ha file o modifiche non inviati: se cambi, vengono tolti dal telefono.',[['si','Cambia','primary'],['','Annulla']]); return s==='si'; };
+  m.addEventListener('click',async e=>{ if(e.target===m||e.target.closest('[data-lvx]')){ m.remove(); return; }
+    const a=e.target.closest('[data-lvinc],[data-lvmiei],[data-lvvuoto]'); if(!a) return;
+    if(a.dataset.lvmiei!==undefined){ m.remove(); tab='miei'; miei=null; ridisegna(); window.scrollTo(0,0); return; }
+    if(a.dataset.lvinc&&a.dataset.lvinc===F.incarico&&!F.lavId){ m.remove(); return; }
+    m.remove(); if(!(await conferma())) return; [].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).forEach(f=>{ if(f.anteprima) URL.revokeObjectURL(f.anteprima); });
+    if(a.dataset.lvinc){ F=nuovo(); window.RV_INC_APRI&&window.RV_INC_APRI(a.dataset.lvinc); }
+    else { F=nuovo(); await bozzaVia(); ridisegna(); window.scrollTo(0,0); } }); }
 function apri(l, loc){ loc=loc||{}; [].concat(F.inizio,F.foto,F.posa,F.assistenza,F.video).forEach(f=>{ if(f.anteprima) URL.revokeObjectURL(f.anteprima); });
   F=Object.assign(nuovo(),{lavId:l.id, statoServer:l.stato, server:Object.assign({},l.file||{}), tipo:l.tipo||'mol', nome:(l.cliente||{}).nome||'', cognome:(l.cliente||{}).cognome||'', zona:l.zona||'', data:l.data||F.data,
     prodotti:(l.prodotti||[]).slice(), intervento:(l.intervento&&l.intervento.length?l.intervento:loc.intervento||[]).slice(), ambiente:(l.ambiente&&l.ambiente.length?l.ambiente:loc.ambiente||[]).slice(), note:l.note||loc.note||'', incarico:l.incaricoId||'', committente:l.committente||''});
@@ -774,7 +794,7 @@ document.addEventListener('click', async e=>{ if(passa) return; const b=e.target
 window.addEventListener('pagehide', ()=>{ if(sporco()) bozzaSalva(true); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&sporco()) bozzaSalva(true); });
 
-document.addEventListener('click', e=>{ if(e.target.closest('#pRil [data-lverrx]')){ errore=''; ridisegna(); } });
+document.addEventListener('click', e=>{ if(e.target.closest('#pRil [data-lverrx]')){ errore=''; ridisegna(); } if(e.target.closest('#pRil [data-lvsel]')&&!invio) seleziona(); });
 document.addEventListener('click', async e=>{ const a=e.target.closest('#pRil [data-lvapri]'); if(a){ dettaglio(a.dataset.lvapri); return; }
   const b=e.target.closest('#pRil [data-lvchip],#pRil [data-lvtipo],#pRil [data-lvtogli],#pRil [data-lvtab],#pRil [data-lvsalva],#pRil [data-lvazzera],#pRil [data-lvlascia],#pRil [data-lvprod]'); if(!b||invio) return; const d=b.dataset;
   if(d.lvchip){ const L=F[d.lvchip], i=L.indexOf(d.v); if(i>=0) L.splice(i,1); else L.push(d.v); bozzaSalva(); ridisegna(); return; }
@@ -793,6 +813,8 @@ const css=document.createElement('style'); css.textContent=`.lvtabs{display:flex
 .lvfiles{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.lvfiles li{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px}.lvfiles li.ok{background:#eef8f1;border-color:#bfe3cb}.lvfiles img{width:48px;height:48px;object-fit:cover;border-radius:6px}.lvfiles span{flex:1;font-size:13px;word-break:break-all}.lvico{font-size:26px;flex:none!important}.lvsu{color:#1e6b3a;font-weight:600;margin-left:6px}
 .lvadd{display:inline-block;margin-top:4px;cursor:pointer}.lvprog{padding:16px 0}.lvbar{height:10px;background:#eee;border-radius:9px;overflow:hidden}.lvbar i{display:block;height:100%;background:#f39a3b;transition:width .3s}.lvcard{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit;position:relative}.lvcard span{font-size:13px;color:var(--muted)}.lvcard .lvapri{position:absolute;right:14px;top:14px;font-style:normal;font-size:13px;font-weight:700;color:#d9800f}.lvcard.lvko{border-color:#f3c98b!important;background:#fffaf2}
 .lvban{display:flex;flex-direction:column;gap:3px;background:#fff8ee;border:1.5px solid #f3c98b;border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px}.lvban.ed{background:#eef4ff;border-color:#b9cdf3}.lvban span{color:#555;font-size:13px}.lvban .linkbtn{align-self:flex-start;margin-top:2px}
+.lvsel{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin:0 0 14px;padding:13px 12px;border:0;border-radius:14px;background:#1b1b1b;color:#fff;font:700 16px/1.2 inherit;letter-spacing:.03em;box-shadow:0 3px 10px rgba(0,0,0,.18)}.lvsel small{font-weight:500;font-size:12px;color:#f3c98b;letter-spacing:0}
+.lvselm .lvsezt{margin:10px 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;color:#888;letter-spacing:.04em}.lvopz{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:8px;width:100%;text-align:left;background:#fff;border:1px solid #e6dccb;border-radius:12px;padding:10px;margin:0 0 8px;font:inherit;color:inherit}.lvopz span{grid-row:1/3;font-size:22px;align-self:center}.lvopz small{color:#666;font-size:12.5px}.lvopz.on{border:2px solid #f39a3b;background:#fff8ee}.lvopz em{font-style:normal;color:#b25d00;font-size:12.5px}
 .lverr{display:flex;gap:10px;align-items:flex-start;background:#fdecea;border:1.5px solid #e0584b;color:#8a1c12;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.35}.lverr b{flex:1;font-weight:600}.lverr .linkbtn{color:#8a1c12}
 .lvazioni{display:grid;grid-template-columns:1fr 2fr;gap:8px;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--bg,#fff);padding:8px 0}
 .lvdet .svbox{max-width:560px}.lvdet .row{grid-template-columns:1fr!important;display:grid!important;gap:8px}.lvdet .row .btn{width:100%}.lvst{margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#fff3df;color:#8a5200;font-weight:600;font-size:14px}.lvst.ok{background:#e8f5ec;color:#1e6b3a}.lvmini{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.lvmini img{width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none}.lvdl{display:flex;flex-direction:column;gap:0}.lvdr{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eee;font-size:14px}.lvdr span{color:#777}.lvdr b{text-align:right;font-weight:600;word-break:break-word}`; document.head.appendChild(css);
