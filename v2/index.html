@@ -431,6 +431,8 @@ function incNC(c,x){ var n=String(c.nome||'').trim().replace(/\s+/g,' ');
   var part=/^(de|di|del|dei|degli|della|dello|delle|dal|dalla|dalle|da|d'|lo|la|li|le|van|von|mc|mac|san|santo|santa)$/i, k=1;
   while(k<w.length-1 && part.test(w[k-1])) k++;
   return {cognome:w.slice(0,k).join(' '), nome:w.slice(k).join(' ')}; }
+window.RV_INC_NC=function(n){ if(!n||!n.incarico||String(n.cognome||'').trim()) return; var x=(INC.L||[]).find(function(y){ return y.id===n.incarico; }); if(!x) return; var c=x.cliente||{}, nc=incNC(c,x), sp=function(t){ return String(t||'').trim().replace(/\s+/g,' '); };
+  if(nc.cognome && sp(n.nome)===sp(c.nome)){ n.nome=nc.nome; n.cognome=nc.cognome; } };
 function incPrep(x){ var c=x.cliente||{}, pr=(x.prodotti||[]).map(function(p){ return (p.qty>1?p.qty+'× ':'')+p.titolo+(p.sotto?' ('+p.sotto+')':''); });
   var nc=incNC(c,x);
   return {incarico:x.id, tipo:x.terzi?'terzi':'mol', nome:nc.nome, cognome:nc.cognome, zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
@@ -675,7 +677,7 @@ function bozzaVia(){ clearTimeout(bozzaT); return idb('del'); }
 async function bozzaCarica(){ const b=await idb('get'); if(!b||sporco()) return; const n=Object.assign(nuovo(),b);
   ['inizio','foto','posa','assistenza','video'].forEach(k=>{ n[k]=(b[k]||[]).map(f=>Object.assign({},f,{anteprima:/^image\//.test(f.tipo)&&f.blob?URL.createObjectURL(f.blob):''})); });
   /* (29/12/2026) bozze già aperte da un incarico con DDT: separa cognome e nome */
-  if(n.incarico && !String(n.cognome||'').trim()){ try{ const x=(INC.L||[]).find(y=>y.id===n.incarico); if(x){ const nc=incNC(x.cliente||{},x); if(nc.cognome && String(n.nome||'').trim().replace(/\s+/g,' ')===String((x.cliente||{}).nome||'').trim().replace(/\s+/g,' ')){ n.nome=nc.nome; n.cognome=nc.cognome; } } }catch(e){} }
+  try{ if(window.RV_INC_NC) RV_INC_NC(n); }catch(e){}
   n.bozzaDel=b.t; F=n; if(document.querySelector('#pRil .lvform')) ridisegna(); }
 bozzaCarica();
 
