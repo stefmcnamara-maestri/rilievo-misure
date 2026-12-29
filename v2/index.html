@@ -674,6 +674,8 @@ function bozzaSalva(subito){ clearTimeout(bozzaT); const fai=()=>{ if(!sporco())
 function bozzaVia(){ clearTimeout(bozzaT); return idb('del'); }
 async function bozzaCarica(){ const b=await idb('get'); if(!b||sporco()) return; const n=Object.assign(nuovo(),b);
   ['inizio','foto','posa','assistenza','video'].forEach(k=>{ n[k]=(b[k]||[]).map(f=>Object.assign({},f,{anteprima:/^image\//.test(f.tipo)&&f.blob?URL.createObjectURL(f.blob):''})); });
+  /* (29/12/2026) bozze già aperte da un incarico con DDT: separa cognome e nome */
+  if(n.incarico && !String(n.cognome||'').trim()){ try{ const x=(INC.L||[]).find(y=>y.id===n.incarico); if(x){ const nc=incNC(x.cliente||{},x); if(nc.cognome && String(n.nome||'').trim().replace(/\s+/g,' ')===String((x.cliente||{}).nome||'').trim().replace(/\s+/g,' ')){ n.nome=nc.nome; n.cognome=nc.cognome; } } }catch(e){} }
   n.bozzaDel=b.t; F=n; if(document.querySelector('#pRil .lvform')) ridisegna(); }
 bozzaCarica();
 
