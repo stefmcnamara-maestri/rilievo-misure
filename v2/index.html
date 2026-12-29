@@ -439,18 +439,25 @@ window.RV_INC_HTML=function(F){ RV_INC_CARICA(false); var L=INC.L||[];
       +(x.problema?'<p class="incp">⚠ '+escI(x.problema)+'</p>':'')
       +((x.prodotti||[]).length?'<details class="incprd"><summary>📦 Prodotti'+(x.prevNum?' del preventivo':'')+' ('+x.prodotti.length+')</summary><ul class="incpr">'+x.prodotti.map(function(p){ return '<li>'+(p.qty>1?'<b>'+p.qty+'×</b> ':'')+escI(p.titolo)+(p.sotto?' <small>'+escI(p.sotto)+'</small>':'')+'</li>'; }).join('')+'</ul></details>':'')
       +(x.note?'<p class="incn">📝 '+escI(x.note)+'</p>':'')
+      +((x.allegati||[]).length?'<div class="incall">'+x.allegati.map(function(a,i){ return '<button type="button" class="btn small" data-incall="'+escI(x.id)+'" data-i="'+i+'">📎 '+escI(a.nome||'Allegato')+'</button>'; }).join('')+'</div>':'')
       +'<p class="hint">Dati già compilati dall’ufficio: aggiungi le foto, i verbali e premi “Salva e invia”.</p></div>'; }
   if(!L.length) return '';
   return '<div class="incbox"><h4>📋 Da eseguire <span>'+L.length+'</span></h4>'+L.map(function(x){ var c=x.cliente||{};
     return '<button type="button" class="inci" data-incapri="'+escI(x.id)+'"><span class="incic">'+(x.tipo==='assistenza'?'🔧':'🛠')+'</span><span class="inctx"><b>'+escI(c.nome||'Cliente')+'</b><small>'
-      +escI([x.data?dIt2(x.data)+(x.ora?' '+x.ora:''):'data da fissare', c.cantiere||c.indirizzo, x.tipo==='assistenza'?(x.problema||'').slice(0,60):((x.prodotti||[]).length+' prodotti')].filter(Boolean).join(' · '))+'</small></span><em>Compila ›</em></button>'; }).join('')
+      +escI([x.data?dIt2(x.data)+(x.ora?' '+x.ora:''):'data da fissare', c.cantiere||c.indirizzo, x.tipo==='assistenza'?(x.problema||'').slice(0,60):((x.prodotti||[]).length+' prodotti'), (x.allegati||[]).length?'📎 DDT':''].filter(Boolean).join(' · '))+'</small></span><em>Compila ›</em></button>'; }).join('')
     +'<p class="hint">Tocca un lavoro: il verbale si apre già compilato.</p></div>'; };
+/* allegati dell'ufficio (es. DDT del committente): si aprono sul telefono */
+document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-incall]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+  var x=(INC.L||[]).find(function(y){ return y.id===b.dataset.incall; }), a=x&&(x.allegati||[])[+b.dataset.i||0]; if(!a||!a.b64) return;
+  try{ var bin=atob(a.b64), u=new Uint8Array(bin.length); for(var k=0;k<bin.length;k++) u[k]=bin.charCodeAt(k);
+    var url=URL.createObjectURL(new Blob([u],{type:a.tipo||'application/pdf'})); var w=window.open(url,'_blank');
+    if(!w){ var l=document.createElement('a'); l.href=url; l.download=a.nome||'allegato.pdf'; document.body.appendChild(l); l.click(); l.remove(); } }catch(err){ alert('Allegato non apribile: '+(err.message||err)); } }, true);
 document.addEventListener('click', function(e){ var a=e.target.closest&&e.target.closest('[data-incapri],[data-incvia]'); if(!a) return;
   if(a.dataset.incvia!==undefined){ var F=window.RV_LAV&&RV_LAV.F(); if(F&&confirm('Svuotare la scheda e tornare all’elenco?')) RV_LAV.set({}); return; }
   var id=a.dataset.incapri, inLav=!!document.querySelector('#pRil .lvform');
   if(inLav){ RV_INC_APRI(id); return; }
   var b=document.querySelector('#rv2Nav [data-v="lav"]'); if(b) b.click(); setTimeout(function(){ RV_INC_APRI(id); },400); }, true);
-(function(){ var c=document.createElement('style'); c.textContent='.incbox{background:#fff8ee;border:1.5px solid #f3c98b;border-radius:16px;padding:12px;margin:0 0 16px}.incbox h4{margin:0 0 8px;font-size:16px}.incbox h4 span{background:#f39a3b;color:#fff;border-radius:99px;padding:1px 9px;font-size:13px;margin-left:4px}'
+(function(){ var c=document.createElement('style'); c.textContent='.incall{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.incbox{background:#fff8ee;border:1.5px solid #f3c98b;border-radius:16px;padding:12px;margin:0 0 16px}.incbox h4{margin:0 0 8px;font-size:16px}.incbox h4 span{background:#f39a3b;color:#fff;border-radius:99px;padding:1px 9px;font-size:13px;margin-left:4px}'
   +'.inci{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #eadfcd;border-radius:12px;padding:10px;margin:0 0 8px;font:inherit;color:inherit}.incic{font-size:24px}.inctx{flex:1;display:flex;flex-direction:column}.inctx small{color:#666;font-size:12.5px;margin-top:2px}.inci em{font-style:normal;color:#b25d00;font-weight:700;font-size:13px}'
   +'.incprd{margin:4px 0}.incprd summary{display:inline-block;cursor:pointer;background:#fff;border:1px solid #f3c98b;border-radius:99px;padding:6px 12px;font-weight:700;font-size:13.5px;color:#8a4b00;list-style:none}.incprd summary::-webkit-details-marker{display:none}.incprd[open] summary{margin-bottom:6px}'
   +'.incsel{background:#fff8ee;border:1.5px solid #f39a3b;border-radius:16px;padding:12px 14px;margin:0 0 16px;display:flex;flex-direction:column;gap:4px}.inct{font-weight:700;color:#b25d00;font-size:13px}.incsel small{color:#555}.incpr{margin:6px 0 0;padding-left:18px;font-size:14px}.incpr small{color:#777}.incp{margin:6px 0 0;color:#9a2c00;font-weight:600}.incn{margin:6px 0 0;font-size:14px}';
