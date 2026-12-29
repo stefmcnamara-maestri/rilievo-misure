@@ -423,8 +423,17 @@ function incZona(c){ var t=String(c.cantiere||c.indirizzo||'').trim(); if(!t) re
   z=z.replace(/\b\d{5}\b/g,'').replace(/\(\s*[A-Z]{2}\s*\)|\b[A-Z]{2}\b$/g,'').trim(); return z.slice(0,40)||t.slice(0,40); }
 function incProd(L){ var R=[[/zip/i,'Tende zip'],[/pergotend/i,'Pergotende'],[/bioclim/i,'Pergole bioclimatiche'],[/vetrat/i,'Vetrate panoramiche'],[/tend/i,'Tende da sole'],[/infiss|finestr|schuco|scorrevol|porta|pvc|alluminio/i,'Infissi'],[/zanzar/i,'Zanzariere'],[/spc|pavim/i,'Pavimenti SPC']], o=[];
   (L||[]).forEach(function(p){ var t=p.titolo+' '+(p.sotto||''), r=R.find(function(x){ return x[0].test(t); }), v=r?r[1]:'Altro'; if(o.indexOf(v)<0) o.push(v); }); return o; }
+/* (29/12/2026) dal DDT il cliente è scritto «COGNOME NOME»: separa cognome e nome (particelle come De, Di, Lo, Della restano col cognome) */
+function incNC(c,x){ var n=String(c.nome||'').trim().replace(/\s+/g,' ');
+  if(c.cognome) return {nome:n, cognome:String(c.cognome).trim()};
+  var ddt=!!(x.ddt||(x.allegati||[]).some(function(a){ return /ddt/i.test(a.nome||''); }));
+  var w=n.split(' '); if(!ddt||w.length<2) return {nome:n, cognome:''};
+  var part=/^(de|di|del|dei|degli|della|dello|delle|dal|dalla|dalle|da|d'|lo|la|li|le|van|von|mc|mac|san|santo|santa)$/i, k=1;
+  while(k<w.length-1 && part.test(w[k-1])) k++;
+  return {cognome:w.slice(0,k).join(' '), nome:w.slice(k).join(' ')}; }
 function incPrep(x){ var c=x.cliente||{}, pr=(x.prodotti||[]).map(function(p){ return (p.qty>1?p.qty+'× ':'')+p.titolo+(p.sotto?' ('+p.sotto+')':''); });
-  return {incarico:x.id, tipo:x.terzi?'terzi':'mol', nome:c.nome||'', cognome:'', zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
+  var nc=incNC(c,x);
+  return {incarico:x.id, tipo:x.terzi?'terzi':'mol', nome:nc.nome, cognome:nc.cognome, zona:incZona(c), data:x.data||new Date().toISOString().slice(0,10), prodotti:incProd(x.prodotti),
     intervento:[x.tipo==='assistenza'?'Riparazione / assistenza':'Nuova installazione'],
     note:[x.terzi?'Conto terzi per '+(x.terzi.nome||'')+(x.terzi.referente?' (rif. '+x.terzi.referente+')':''):'', x.tipo==='assistenza'&&x.problema?'Problema segnalato: '+x.problema:'', x.note?'Note dell’ufficio: '+x.note:''].filter(Boolean).join('\n'),
     prodTesto:pr.length?'Prodotti'+(x.prevNum?' del preventivo '+x.prevNum:'')+': '+pr.join('; '):''}; }
