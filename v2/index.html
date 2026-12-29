@@ -1,5 +1,29 @@
 <!doctype html>
-<html lang="it" data-theme="light" style="color-scheme:only light"><head><meta charset="utf-8"><meta name="color-scheme" content="only light">
+<html lang="it" data-theme="light" style="color-scheme:only light"><head>
+<script>/* (29/12/2026) schermo acceso durante l'invio di foto e video */
+(function(){ if(window.__molSch) return; window.__molSch=1;
+var A=window.MOLAndroid&&MOLAndroid.schermo?MOLAndroid:null, WL=null, n=0, t=null, chip=null;
+function grande(b){ try{ if(!b) return false; if(typeof b==='string') return b.length>30000; if(b.size!=null) return b.size>30000; if(b.byteLength!=null) return b.byteLength>30000;
+  if(typeof FormData!=='undefined'&&b instanceof FormData){ var s=0; b.forEach(function(v){ s+=(v&&v.size)||String(v).length; }); return s>30000; } }catch(e){} return false; }
+function pref(){ try{ if(A) return !!A.schermoPref(); return localStorage.getItem('mol_schermo_invio')!=='0'; }catch(e){ return true; } }
+function setPref(on){ try{ if(A) A.setSchermoPref(on); else localStorage.setItem('mol_schermo_invio',on?'1':'0'); }catch(e){} }
+function tieni(on){ try{ if(A){ A.schermo(on); return; }
+  if(on&&!WL&&navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ WL=w; w.addEventListener('release',function(){ WL=null; }); }).catch(function(){});
+  if(!on&&WL){ WL.release(); WL=null; } }catch(e){} }
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&n>0&&pref()) tieni(true); });
+function css(){ if(document.getElementById('molSchSt')) return; var s=document.createElement('style'); s.id='molSchSt';
+  s.textContent='#molSch{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:2147483000;background:#1b1b1b;color:#fff;border-radius:99px;padding:6px 8px 6px 12px;font:600 12px system-ui,-apple-system,Roboto,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center}#molSch button{background:#f39a3b;color:#1b1b1b;border:0;border-radius:99px;padding:4px 10px;font:700 11px system-ui,-apple-system,Roboto,sans-serif}';
+  (document.head||document.documentElement).appendChild(s); }
+function aggiorna(){ var on=pref(); tieni(on&&n>0); if(chip) chip.innerHTML=on?'🔆 Schermo acceso durante l’invio <button type="button">Disattiva</button>':'🌙 Lo schermo può spegnersi <button type="button">Tienilo acceso</button>'; }
+function mostra(){ css(); if(!document.body) return; if(!chip){ chip=document.createElement('div'); chip.id='molSch'; document.body.appendChild(chip);
+  chip.addEventListener('click',function(e){ if(!e.target.closest('button')) return; setPref(!pref()); aggiorna(); }); } aggiorna(); }
+function via(){ n++; clearTimeout(t); mostra(); }
+function fine(){ n=Math.max(0,n-1); if(n) return; clearTimeout(t); t=setTimeout(function(){ if(n) return; tieni(false); if(chip){ chip.remove(); chip=null; } },4000); }
+var F=window.fetch; if(F) window.fetch=function(u,o){ if(!(o&&grande(o.body))) return F.apply(this,arguments); via(); return F.apply(this,arguments).then(function(r){ fine(); return r; },function(e){ fine(); throw e; }); };
+var S=XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send=function(b){ if(grande(b)){ via(); this.addEventListener('loadend',fine); } return S.apply(this,arguments); };
+window.MOL_SCHERMO={via:via,fine:fine};
+})();
+</script><meta charset="utf-8"><meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rilievo misure · Maestri Ombra Luce</title><meta name="theme-color" content="#1b1b1b">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="../favicon.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
